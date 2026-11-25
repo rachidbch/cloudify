@@ -1649,3 +1649,9 @@ Tailnet name back to plain `guac-gui`; both snapshots intact.
 - Full ladder on final HEAD `af935c5`: unit 718/718, fragile gate 147/147, canary 7/7, batch exit 0 (receipt `results/acceptance/20261020-164737/`). The gate count fell from 152 to 147 because the pruning removed five predgate assertions; no gate coverage was dropped on a fragile surface.
 - `master` fast-forwarded `e85a279..af935c5` (57 commits, 145 files) and pushed; `feat/state-convergence` deleted locally and remotely since it is now identical to master. The merged set: state model closures S0-S2, direct-state naming/list/sweep, verification requiring a record, replay from inventory, the `probe` verb, three framework bugs, the delegated test-selection harness with the sanctuary, 110 pruned tests, `pkg/pi-pocket` level 1, and the ops/docs records.
 - Next slice: `feat/state-s3-secrets`, cut from master, for environment-only secret plumbing.
+
+## 2026-11-25 - Rename-safe identity roadmapped in both projects
+
+- ivps roadmap gains "Readable name-based inventory with safe renames": name-keyed directories as the primary layout, `ivps rename` under a lock, ids immutable and never reused (destroy retires an id permanently), no boot-id machinery. Committed on `fix/launch-tag-ready-wait` (7336680) and pushed.
+- cloudify roadmap gains the consumer side: paths resolved per run and never persisted, ids kept only in the event log (history survives renames), continuity implemented as "the id is present in the event log" - a destroyed-and-recreated instance carries a fresh id and is refused until adoption, which makes ADR-028's check simple and removes the need for a boot id. Former names must fail loudly, naming the nearest live names; deployment commands on a renamed host fail at resolve time and recover by explicit rebind.
+- Division of labor is one-directional: ivps knows nothing of cloudify; cloudify's entry references ivps's.

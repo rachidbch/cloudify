@@ -64,6 +64,18 @@ The boxes below are slice *closes*: each needs its proof and its gates, not just
 - Inventory-backed manifest cache (S8): **partly built**. An explicit rebuild command exists; reads do not rebuild on missing, corrupt or revision-stale state.
 - Failure vocabulary and release (S9): **not started**. Runtime code still emits `degraded`.
 
+## Name-based ivps inventory and rename-safe identity (roadmap entry, 2026-11-25)
+
+ivps ADR-009/010 made node storage id-keyed, which is stable but not readable: a human cannot scan the tree and see which package sits in which deployment on which instance of which node. The ivps roadmap now carries the matching entry (readable name-based layout, `ivps rename` under a lock, ids immutable and never reused, id retired permanently at destroy).
+
+This entry is cloudify's side of the same decision. It depends on the ivps entry; ivps knows nothing about cloudify.
+
+- [ ] **Paths are resolved per run, never persisted.** Cloudify resolves `ivps node path <name>` when it needs the tree and uses it for that run. After a rename, the old name fails with an error that lists the nearest live node names, and the user (or the driving agent) re-targets. Acting on a former name must fail loudly, never silently hit stale data.
+- [ ] **Deployment-level commands on a renamed host fail at resolve time.** The manifest binding still carries the old name; recovery is explicit rebind (the existing `--migrate-targets`) or re-adoption. Nothing silent, nothing inferred.
+- [ ] **Ids persist in the event log only.** Events already record `subject.host_key` as `ivps:<node-id>[:<instance-id>]`; history must survive renames, so the audit trail keeps ids. Records and manifests carry no ids and no paths (the lean record already dropped host fields).
+- [ ] **Continuity = the id is present in the event log.** With never-reused ids, "same id" is a complete answer to "same machine?": a destroyed-and-recreated instance carries a fresh id, so it is treated as a new host and refused until adoption or fresh install. No boot-id machinery; ADR-028's continuity check is implemented on this basis.
+- [ ] **Stray-cache audit.** One-time check that no code path holds a resolved inventory path beyond one dispatch (the host mutation lock is per-run and derived at run time, so it is already safe).
+
 ## State convergence (approved implementation plan, 2026-10-17)
 
 - [ ] Implement Inventory authority (ADR-036), Environment-only secrets (ADR-037), Defaults ladder (ADR-038), Boolean failure marker (ADR-039), Secret markers with suffixes (ADR-042), and Unnamed matching (ADR-031) through [the active plan](PLAN.md), tracked in [issue #17](https://github.com/rachidbch/cloudify/issues/17).

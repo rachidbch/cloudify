@@ -145,12 +145,23 @@ The detached batch finished independently; historical PID 17044 is gone, and abs
 
 ### Environment-only secret plumbing (S3)
 
-- [ ] Remove secret digest demand/checks from applied seeding and secret backend resolution from runtime secret paths.
-- [ ] Remove secret-demand preflight while preserving ordinary required-variable validation; hook failures retain the mapped input name.
-- [ ] Snapshot classified names as `****`; replay never exports historical secret literals, placeholders, or inventory secrets over current environment values.
-- [ ] Demote `@base64:` to file-store transport and prove decoded multiline ordinary values persist correctly.
-- [ ] Prove rotated environment supply, absent optional secrets, missing-secret hook errors, both mapping directions, no backend invocation, and no secret persistence or automatic output capture.
-- [ ] Close the tool and fragile gates.
+Convergence record (2026-11-25 session, owner-driven, no code yet):
+
+**Rung 1 (converged):** a secret is a name plus `****` in state; the value exists only in the caller's environment during one invocation. Nothing to change - already true since S2.
+
+**Rung 2 (converged):** the three problems at dispatch time - (i) the context file writes an unused `value.<NAME>.digest` sha256 line (secret-shaped litter; the plaintext-in-0600-transient-file is accepted design); (ii) `cloudify_context_applied_seed` refuses a whole run when any `****` name is missing from the env, before knowing what the run needs (blocks secret-free verify/uninstall); (iii) `_cloudify_resolve_var_value` calls `cloudify_secret_resolve` at runtime - but only one backend exists (`lib/secrets/base64.sh`, a transport trick, zero live references in real state: the machinery is theoretical). Decisions: per-operation needs declared at the package (option a) + secretspec as the one retrieval backend (option b), the ivps ADR-033/036 model: env first, one `secretspec get` per missing needed key, before any side effect, never a bulk export. `.remote-vars` becomes YAML with `ops:`/`why:` per secret. Runbook-level sharing stays names-only through the existing `inputs:`/`map:` (xfce-guacamole already does it: one `RDP_PASSWORD` input mapped into two package variables).
+
+**Rung 3 (converged, build order):**
+1. `.remote-vars.yaml` reader (`cloudify_vars_declared_names` accepts yaml first, flat fallback), sweep all 12 existing files, delete the flat format in-slice.
+2. Delete the runtime backend resolution: `cloudify_secret_resolve` path in `_cloudify_resolve_var_value`, `lib/secrets.sh`, `lib/secrets/base64.sh`; a stored `@backend:` reference refuses with "supply it via the environment". The `t:`/`b:` ledger transport stays (line-safety for multiline values, not a backend).
+3. The new demand sequence at the controller before any side effect: compute needs for the operation (union of `ops`-matching package secrets, mapped back to runbook input names), env first, one `secretspec get` per missing key, refusal with why/grant-line/re-run command (no TTY) or the bounded interactive wait (TTY, ivps Mode B); delete the seeder's resupply gate. Proofs: env-present dispatch makes no secretspec call; missing needed secret on install refuses before side effect naming the input; verify/uninstall with recorded secrets but no `ops` match run to completion; one get per missing key only; interactive and non-interactive refusals pinned.
+Untouched: the transient 0600 context file with plaintext values, payload bytes (byte-exact goldens), record `****` form, ordinary required-variable validation.
+
+Work items:
+- [ ] Change 1: yaml declaration + 12-file sweep (tests: yaml-declared names enumerate identically; ops-aware needs; flat fallback green during migration).
+- [ ] Change 3: delete `@backend:` resolution and `lib/secrets/` (tests: stored reference refuses; multiline round-trip unchanged; no backend function called).
+- [ ] Change 2: needs computation + secretspec retrieval + seeder gate deletion (tests per the proofs above).
+- [ ] Close the tool and fragile gates; payload goldens byte-identical.
 
 ### Defaults ladder (S4)
 

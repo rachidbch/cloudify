@@ -1,5 +1,10 @@
 # Cloudify — Session History
 
+## 2026-12-07 — Harness adapted for long `/goal` runs
+
+- **What `/goal` is** (Claude Code docs, "Keep Claude working toward a goal"): a session-scoped completion condition, up to 4,000 characters, judged after every turn by a small model that reads only the conversation and never runs anything. It clears when met, when judged impossible, or on an error the user must fix; background work defers judging. No settings here disable it.
+- **AGENTS.md "Long autonomous runs (`/goal`)"**: print a proof block per step; run tests through the tracked background tool, not `setsid`; stop with one `BLOCKED ON RACHID:` line when only Rachid can unblock, then resume from PLAN.md and HISTORY.md; how to spawn the test selector from Claude Code. The selector persona was copied to cloudai the same day.
+
 ## 2026-12-07 — Secrets redesigned: read like ivps, capture in securevault (ADR-047); REDESIGN.md renamed PRD.md
 
 - **Handoff review**: the 2026-11-25 S3 design contradicted Secrets enter through the environment (ADR-037) and the design file without a decision, assumed the runbook header reader could read nested YAML (it reads flat lines only), placed the resupply check in the wrong function, undercounted the flat-file readers (five) and digest pins (six test files), and would have broken the base64 payload golden. Reviewed against the code and against ivps's and securevault's decisions.

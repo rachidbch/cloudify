@@ -78,6 +78,12 @@ task test-unit         # the whole unit suite: only when the selector cannot run
 task lint              # shellcheck on this host
 ```
 
+**Long autonomous runs (`/goal`):** a goal is judged after every turn by a separate model that only reads the conversation - it never runs a command or opens a file. So:
+- Prove in the transcript: after each step, print a short proof block - the commit hash, the TAP path, the raw TAP summary lines (`tail` of `report.tap`), and the `cmp` result for the payload goldens when a fragile file was touched. A claim not printed does not count.
+- Test runs under a goal go through the session's own background-command tool (tracked; the goal waits for it and gets its result), never `setsid` (invisible to the goal, which then loses track). The remote side still runs in one foreground ssh session.
+- When only Rachid can unblock (sudo or vault password, a pinning-test change, a red test machine, an exhausted review budget, a design gap), end the turn with one line `BLOCKED ON RACHID: <what, and why>` and do nothing else. The goal treats that as a stop; Rachid fixes it and sets the same goal again, and the next turn resumes from PLAN.md and HISTORY.md, which always say where work stands.
+- Test selection in Claude Code: spawn a fresh read-only subagent whose instructions are the text of `~/.pi/agents/test-selector/persona.md`, with `Subject: git diff $(cat results/acceptance/GREEN)`; the rules above apply unchanged.
+
 **Evidence:** long runs are detached (`setsid <cmd> </dev/null >/dev/null 2>&1 &`); `tests/remote-bats.sh` keeps `results/<name>.tap` pointing at the run's `report.tap`, which carries each failure's assertion and output. Read TAP raw; hand a large TAP to a subagent for the failures only. All authored test/runner code lives in `tests/` (`tests/red/` for explicit-invocation reproducers, transient tests included); `~/tmp` holds run data only.
 
 **Implementation:** the lead agent writes the code and shows the moves; subagents review, research, and read large taps.

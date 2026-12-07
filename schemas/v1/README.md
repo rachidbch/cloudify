@@ -1,7 +1,7 @@
 # Cloudify schemas v1
 
 Status: Phase 1 freeze from `plans/archived/state-model-v2-attempt1.md` tasks 1.3, 1.4 and 1.5; recovery and completion are tracked through `PLAN.md`.
-Design authority: `REDESIGN.md`.
+Design authority: `PRD.md`.
 Decisions: `ADR.md` ADR-022 and ADR-023.
 These files are the contract for the v2 machine-owned artifacts.
 `lib/state.sh` writes and validates the deployment manifest, package state, runs, and events.
@@ -22,7 +22,7 @@ These files are the contract for the v2 machine-owned artifacts.
 
 Every machine-owned artifact requires `schema_version` and constrains it to `1`.
 The field is required, not optional, so a reader never has to guess an unversioned shape.
-`REDESIGN.md` requires a version from the first release, and there is no unversioned v2 predecessor.
+`PRD.md` requires a version from the first release, and there is no unversioned v2 predecessor.
 
 ## Field lists per artifact
 
@@ -92,7 +92,7 @@ The package instance is `default` for every existing record, because the current
 5. The durable `host_key` of an external host, because the fallback bucket is keyed by the mutable SSH alias and the accepted host-key fingerprint is not recorded anywhere yet.
 6. The secret classification of a stored value whose name carries no marker or listed ending and whose declaration file lacks a `secret NAME` marker: the classification is then `none` and the value is recorded as an ordinary literal.
 7. Event history, because current logs carry raw output and are not event records.
-8. `output.*` lines, because they were never replay inputs and `REDESIGN.md` forbids copying them into runs or events.
+8. `output.*` lines, because they were never replay inputs and `PRD.md` forbids copying them into runs or events.
 
 ## Migration report contract
 
@@ -130,22 +130,22 @@ No fixture, comment, or schema description contains a real credential.
 
 ## Open points
 
-Points where `REDESIGN.md` implies a field but does not specify it, with the leanest shape chosen here.
+Points where `PRD.md` implies a field but does not specify it, with the leanest shape chosen here.
 
 1. No `kind` discriminator field exists in any artifact; the artifact is identified by its path and its required-field set, so no writer must invent an extra field.
 2. Reliance is not stored at all: the guard derives it by scanning the node's inventory tree, so there is no claim object to shape; duplicate-record and revision-monotonicity checks are state-check concerns, not JSON Schema constraints.
-3. The durable host key spelling is `ivps:<node-id>`, `ivps:<node-id>:<instance-id>`, or (Phase 5) `ssh-sha256:<fingerprint>`; `REDESIGN.md` requires fingerprint-keyed external state but names no string form. Phase 4 admits only `ivps:` keys.
+3. The durable host key spelling is `ivps:<node-id>`, `ivps:<node-id>:<instance-id>`, or (Phase 5) `ssh-sha256:<fingerprint>`; `PRD.md` requires fingerprint-keyed external state but names no string form. Phase 4 admits only `ivps:` keys.
 4. Superseded by the lean record: per-value source labels are execution-time context only and exist in no persisted artifact.
-5. The manifest status enum is null (no state-relevant event yet) or `adopted`, `installed`, `reconfigured`, `verified`, `degraded`; `REDESIGN.md` says an interrupted run is classified from process identity on the next read without naming a manifest status, so the classification lives in the run record.
-6. The run `interrupted` object with `at` and `reason` is chosen because `REDESIGN.md` requires an interrupted classification and a distinction between a live writer, a gone process, and a reboot, while naming no record.
-7. Writer identity is `host`, `boot_id`, `pid`, and `process_start_ticks` (the machine shape; the operator shape - `kind: "operator"` + `name` - exists for adoption events, which record an inference, not a dispatch); `REDESIGN.md` asks for "enough local process and boot information" without naming fields, and the boot ID plus the process start tick are what actually distinguish a reused PID from a live writer.
-8. `phases` is capped at one entry when `teardown` is selected; this encodes the success criterion that a normal run cannot execute teardown steps, while `REDESIGN.md` does not say whether other phases may accompany teardown.
-9. Event `tool` is const `cloudify`; `REDESIGN.md` permits a shared envelope version with ivps but defines neither the shared field set nor the ivps payload, so this schema fixes the Cloudify side only.
+5. The manifest status enum is null (no state-relevant event yet) or `adopted`, `installed`, `reconfigured`, `verified`, `degraded`; `PRD.md` says an interrupted run is classified from process identity on the next read without naming a manifest status, so the classification lives in the run record.
+6. The run `interrupted` object with `at` and `reason` is chosen because `PRD.md` requires an interrupted classification and a distinction between a live writer, a gone process, and a reboot, while naming no record.
+7. Writer identity is `host`, `boot_id`, `pid`, and `process_start_ticks` (the machine shape; the operator shape - `kind: "operator"` + `name` - exists for adoption events, which record an inference, not a dispatch); `PRD.md` asks for "enough local process and boot information" without naming fields, and the boot ID plus the process start tick are what actually distinguish a reused PID from a live writer.
+8. `phases` is capped at one entry when `teardown` is selected; this encodes the success criterion that a normal run cannot execute teardown steps, while `PRD.md` does not say whether other phases may accompany teardown.
+9. Event `tool` is const `cloudify`; `PRD.md` permits a shared envelope version with ivps but defines neither the shared field set nor the ivps payload, so this schema fixes the Cloudify side only.
 10. Event subject kinds are `package` and `deployment`; a runbook action event that touches no package uses the deployment subject and names its step in the top-level `step_id`.
 11. Event values carry the recorded source form of every non-secret and `****` for every classified secret; classification (Secret markers with suffixes, ADR-042) plus the writers keep plaintext secrets out of the `****` positions, because a schema alone cannot tell a secret name from an ordinary uppercase name.
-12. The optional `log_reference` with `path` and `sha256` is the leanest shape for "referenced by path and digest where useful"; `REDESIGN.md` defines no such record.
-13. `application_commit` is a 40-hex git commit or null when no clean commit can be proved, and `development_override` is a separate boolean that must be true whenever `application_commit` is null; `REDESIGN.md` requires an explicit development override that marks a deployment unreproducible but names neither the field nor the marker.
-14. The manifest has no `updated_at`; `REDESIGN.md` states only a creation time, and `last_run_id` plus `last_event_id` already order later changes.
+12. The optional `log_reference` with `path` and `sha256` is the leanest shape for "referenced by path and digest where useful"; `PRD.md` defines no such record.
+13. `application_commit` is a 40-hex git commit or null when no clean commit can be proved, and `development_override` is a separate boolean that must be true whenever `application_commit` is null; `PRD.md` requires an explicit development override that marks a deployment unreproducible but names neither the field nor the marker.
+14. The manifest has no `updated_at`; `PRD.md` states only a creation time, and `last_run_id` plus `last_event_id` already order later changes.
 15. Component patterns are fully anchored, and the local interpreter evaluates `pattern` as an unanchored search, which is equivalent for an anchored pattern; `identity.md` specifies the byte length while the schema approximates it with a character length.
 16. A single-string deployment ID keeps the old rule set, so an existing ID that the v2 component rules reject must be renamed explicitly when it is migrated.
 17. The migration report prints record metadata `status` and `version` in addition to names and paths, because the plan requires the inventory to be actionable without reading a value.

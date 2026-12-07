@@ -56,7 +56,7 @@ The boxes below are slice *closes*: each needs its proof and its gates, not just
 - Baseline and prerequisites (S0): **closed**. Unit 821, gate 152, canary 7 (S1 exit run, `24a008a`).
 - Marker sweep and suffix fallback (S1): **closed** at `24a008a`.
 - Schema and lean records (S2): **closed** at `18472e6`; acceptance re-gated on the reverted tree (`93f5fd3`).
-- Environment-only secret plumbing (S3): **not started**. The digest field still travels in the context, the resupply demand is still enforced, and secret backends still resolve at runtime.
+- Secret supply, capture and replay (S3): **designed 2026-12-07, not built** (Secret capture to securevault, ADR-047). The digest field still travels in the context, the resupply demand is still enforced, and secret backends still resolve at runtime.
 - Defaults ladder (S4): **partly built**. Application and application-flavor defaults exist in the walker; the deployment rung is still live (`values.yaml` readers, `vars --deployment`, stored `TARGET_*`).
 - User-forced seeding (S5): **built, unproven**. Reconfigure seeds only `user_forced` names and `deployment unset` removes the bit; neither has its slice proofs or gates.
 - Current-state and historical replay (S6): **mostly built (2026-10-20)**. Replay without `--at` rebuilds from the manifest and records; `--at` is the only historical path. Remaining: the value-refusal proofs and the direct path.
@@ -168,7 +168,7 @@ placed after a `human-gate` is reachable by a plain `cloudify deployment run <id
 auto-confirms the gate and then immediately tears the deployment down. The only guard today is
 operator discipline (`--from <id>`), which lives nowhere in the artifact.
 
-- [ ] Fix: a `phase=install|reconfigure|verify|teardown` step attribute, defaulted from the step type, with `run` and `human-gate` steps declaring theirs. A bare run executes install then verify; teardown never runs as part of it. Decided in `REDESIGN.md` and ADR-022; implementation and recovery are tracked through `PLAN.md`. Runs the CRITICAL GATE. The teardown order itself is documented in `runbooks/README.md` ("Teardown contract").
+- [ ] Fix: a `phase=install|reconfigure|verify|teardown` step attribute, defaulted from the step type, with `run` and `human-gate` steps declaring theirs. A bare run executes install then verify; teardown never runs as part of it. Decided in `PRD.md` and One dispatch context (ADR-022); implementation and recovery are tracked through `PLAN.md`. Runs the CRITICAL GATE. The teardown order itself is documented in `runbooks/README.md` ("Teardown contract").
 
 ## Remote bootstrap git pull vs task sync (non-urgent)
 

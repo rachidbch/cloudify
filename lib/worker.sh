@@ -131,7 +131,7 @@ _cloudify_worker_commit_line() {
 
     local outcome="${_WORKER_LINE[outcome]:-failed}"
 
-    # The lean transition (REDESIGN: no applied wrapper, no last_attempt, no
+    # The lean transition (PRD: no applied wrapper, no last_attempt, no
     # health object): a successful install or reconfigure replaces confirmed
     # settings, version and the user-forced list and clears the failure
     # marker; a passing verify changes nothing; ANY failed operation -

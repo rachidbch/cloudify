@@ -232,7 +232,7 @@ Classification uses explicit `secret NAME` markers plus exact uppercase endings 
 Shipped secrets have explicit markers; substring guessing is replaced, while complete removal of name-based recognition is deferred in ROADMAP.md.
 `vars declared` shows secret annotations and masks marked default mirrors; `vars show/list` also masks marked package variables and active runbook aliases across stores unless `--reveal` is used.
 The revised MVP design is Secrets enter through the environment (ADR-037): an external wrapper supplies secrets; Cloudify records names, not secret values or provider addresses.
-The reference syntax and its legacy classification describe current code, not a planned secretspec integration; Environment-only secret plumbing (S3) removes that path later.
+The `@backend:` reference syntax describes current code; Secret supply, capture and replay (S3) removes it, keeping `@base64:` as a multi-line encoding and moving secrets to secretspec and securevault (see PRD.md).
 
 **Reserved names.** `CLOUDIFY_REMOTE_USER`, `CLOUDIFY_REMOTE_PWD`, `DEBUG`,
 `CLOUDIFY_BOOTSTRAP_URL`, `CLOUDIFY_UPDATE_DELAY`, `CLOUDIFY_FORCE`,

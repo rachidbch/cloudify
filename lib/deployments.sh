@@ -35,7 +35,7 @@ _cloudify_deployment_id_config() {
 }
 
 # cloudify_deployment_values_file <application> <flavor> <deployment>
-# The nested desired-inputs store (REDESIGN "Defaults and desired inputs"):
+# The nested desired-inputs store (PRD "Defaults and desired inputs"):
 # <deployments-root>/<application>/<flavor>/<deployment>/values.yaml. Every
 # component is validated before the path is built; a rejected component creates
 # no directory and no file.
@@ -87,7 +87,7 @@ _cloudify_deployment_ensure() {
 
 # cloudify_deployment_list - the current manifests. A legacy single-ID run
 # directory or a desired-inputs directory is not a deployment on its own; only
-# the manifest the run wrote is (REDESIGN: list current manifests, not
+# the manifest the run wrote is (PRD: list current manifests, not
 # historical run files).
 cloudify_deployment_list() {
     local include_direct="${1:-0}"

@@ -2,7 +2,7 @@
 # lib/state.sh - the Cloudify state root and the deployment manifest (Phase 3).
 #
 # Two things live here, and nothing else:
-#   1. the ONE state-root helper (REDESIGN "Data homes"):
+#   1. the ONE state-root helper (PRD "Data homes"):
 #      ${XDG_STATE_HOME:-$HOME/.local/state}/cloudify. Desired inputs and
 #      defaults stay under the existing Cloudify configuration helper
 #      (lib/vars.sh:cloudify_vars_config_dir); current state routes here.
@@ -106,7 +106,7 @@ function _cloudify_state_ensure_file_dir() {
 
 # _cloudify_state_run_locked <lockfile> <cmd...> - run a command under one flock.
 # The lock is per file and released when the subshell exits, so no process holds
-# it longer than one manifest write (REDESIGN "Write protocol": manifest changes
+# it longer than one manifest write (PRD "Write protocol": manifest changes
 # use one local per-deployment lock, never held together with a host lock).
 function _cloudify_state_run_locked() {
     local lockfile="${1:-}"
@@ -872,7 +872,7 @@ function _cloudify_manifest_render_write() {
 }
 
 # cloudify_manifest_write <app> <flavor> <name> <status> <commit> <dev> <bindings-file> [last-event-id]
-# One manifest writer. Every write takes the manifest lock (REDESIGN: the lock is
+# One manifest writer. Every write takes the manifest lock (PRD: the lock is
 # taken before the first manifest writer lands) and lands by atomic rename.
 # The optional 8th argument pins last_event_id (the dispatch worker's
 # projection); omitted, the previously recorded value is carried over.
@@ -973,7 +973,7 @@ function _cloudify_state_event_scan() {
 }
 
 # cloudify_state_manifest_rebuild <app> <flavor> <name>
-# The manifest is a rebuildable cache outside the projection path (REDESIGN):
+# The manifest is a rebuildable cache outside the projection path (PRD):
 # declared fields carried from the readable manifest when one exists, derived
 # fields (status, last event id, the cached commit) recomputed from the event
 # log. A lost manifest is recovered: bindings come from the runbook's one slot

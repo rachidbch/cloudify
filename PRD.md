@@ -1,12 +1,16 @@
-# Cloudify state model redesign v2
+# PRD: Cloudify state model and secrets
 
-Status: accepted design; convergence implementation is in progress through PLAN.md.
+Status: accepted design; implementation is in progress through `PLAN.md`.
 
-This design supersedes the implementation contract in ADR-021.
+This file is the product design: what Cloudify must do and the rules it keeps.
+It was named `REDESIGN.md` until 2026-12-07; older decisions and history entries still use that name for this file.
+Together with `PLAN.md` it is the single source of truth; every design change lands here in the same commit as the decision that authorizes it.
+
+This design supersedes the implementation contract in The application is the runbook (ADR-021).
 
 Concept definitions live in `GLOSSARY.md`.
 
-Approved convergence work lives in `plans/state-convergence.md` through the `PLAN.md` pointer, on feature branch `feat/state-convergence`; prior recovery work is archived under `plans/archived/`.
+Approved work lives in the current plan through the `PLAN.md` pointer; finished plans are archived under `plans/archived/`.
 Implementation remains behind the project fragile-surface rule (`AGENTS.md`, `docs/FRAGILE.md`).
 
 ## Decision in one breath
@@ -247,7 +251,7 @@ The context contains:
 - each value's source and secret classification
 
 A non-secret source form is a literal or an escaped literal.
-Secret runtime values come from the caller environment; only their names survive in records (Secrets enter through the environment, ADR-037).
+Secret runtime values come from the caller environment, a prompt, or the deployment's vault entry; only their names survive in records (Secret capture to securevault, ADR-047).
 
 Each declared value carries: its declaration kind, its source label, its source form, its **raw source form**, its resolved runtime form, and its secret classification.
 
@@ -311,15 +315,15 @@ Secret values are represented by their names only under Secrets enter through th
 
 Verify uses the previously applied source values by default.
 
-Under the environment-only secret boundary (Secrets enter through the environment, ADR-037), verify obtains required secret values from the current caller environment after application mappings.
+Verify obtains the secrets its packages declare as needed for `verify` from the environment or the vault, after application mappings; a secret verify does not need is never asked for (Secret capture to securevault, ADR-047).
 Inventory records secret names, not values, digests, or provider locations; no historical-secret digest check is implied.
 
 A verify-only override is explicit and does not rewrite applied state.
 
 Teardown uses the previously applied source values so it removes what was actually configured.
 
-Teardown takes any secret values from the caller's environment after application mappings.
-Cloudify never demands or preflights secrets; a hook failing for a missing variable names the original input through the mapping, or the package variable for a bare dispatch.
+Teardown obtains the secrets its packages declare as needed for `uninstall` the same way.
+A missing needed secret refuses the run before any side effect, naming the runbook input through the mapping, or the package variable for a bare dispatch (Secret capture to securevault, ADR-047).
 
 Current defaults never silently change verification or teardown behavior.
 
@@ -357,17 +361,11 @@ A runbook mapping is secret when either side qualifies; that classification foll
 Complete removal of name-based recognition is deferred to the roadmap, requiring a later decision.
 Runbook `inputs:` marker spelling (settled): `secret NAME` entries in the same list; the sweep adds them.
 
-For the MVP, secret values come from the caller's environment; secretspec or another external supplier may populate it (Secrets enter through the environment, ADR-037).
+Where secret values come from, how they are stored for replay, and when Cloudify asks for them is set out in "Secret supply, capture and replay" below (Secret capture to securevault, ADR-047, superseding Secrets enter through the environment, ADR-037, where they conflict).
 
-Cloudify does not select a secret manager, resolve a provider address, or write a secret store.
+Inventory, events and snapshots retain secret names only (`****`), never values, digests, or vault paths; a vault path is computed from the deployment identity, never stored.
 
-Normal inventory and future safe snapshots retain secret names only, not values, digests, or provider locations.
-
-Replay takes required secret values from the current invocation after application mappings and must not overwrite them with historical snapshot literals.
-
-The external secretspec convention is one profile per named deployment; Cloudify neither derives nor validates that profile.
-
-These rules are settled: marker-plus-suffix classification (ADR-042), no secret-demand preflight, root ordinary scalars, and operator-owned sharing of secret-bearing installations.
+These rules are settled: marker-plus-suffix classification (Secret markers with suffixes, ADR-042), root ordinary scalars, and operator-owned sharing of secret-bearing installations.
 
 The dispatch context may contain resolved plaintext because the target process needs it.
 
@@ -381,9 +379,9 @@ Step outputs are not persisted automatically in runs or events.
 
 A non-secret value needed by a later run comes from a defaults-file entry or the environment (Defaults ladder, ADR-038).
 
-A secret needed by a later run must be supplied again through its environment, usually by the external wrapper.
+A secret needed by a later run comes from the environment or from the deployment's vault entry (Secret capture to securevault, ADR-047).
 
-Generation and storage belong to that external supplier for the MVP; guest-generated secret handling is deferred and is never an automatic persisted step output.
+A secret generated on the target host is never captured automatically; the operator stores it with `cloudify deployment secret set`.
 
 ## Deployment inventory and the shared-installation guard
 
@@ -716,7 +714,9 @@ The redesign is complete only when all of these are true:
 - A normal run cannot execute teardown steps.
 - Current target bindings survive across runs.
 - Application and deployment identities cannot collide.
-- No literal secret enters an event, run record, debug payload, or persisted step output.
+- No literal secret enters an event, run record, snapshot, debug payload, or persisted step output.
+- A run asks only for the secrets its commands need, all before its first side effect, and every secret a deployment recorded can be found again on replay or the replay refuses naming it.
+- Cloudify reads secrets only through secretspec, and stores deployment inputs only in securevault.
 - Concurrent same-subject dispatches cannot lose a state transition.
 - A crash between event and state writes is detectable.
 - Existing direct package commands and all shadow behavior remain intact.
@@ -726,33 +726,112 @@ The redesign is complete only when all of these are true:
 The Guacamole canary runs its seven real lifecycle checks inside the dedicated cloudify test host through one Tailscale SSH session (Dedicated-host canary, ADR-041).
 It does not prove remote dispatch or inventory recording; transport, state, and batch-exit remote E2E tests cover those claims separately.
 
-## Environment-only secrets for the MVP (ADR-037; approved implementation queued)
+## Secret supply, capture and replay (ADR-047)
 
-Secretspec stays outside Cloudify and supplies environment variables through its normal wrapper.
-Cloudify may receive the same variables from another caller; it has no secretspec dependency or provider allowlist.
-The wrapper chooses the spec, profile, provider, and any generation or prompting.
-One secretspec profile per named deployment remains the external setup convention, not a Cloudify selection algorithm.
+Cloudify reads secrets the way ivps does (ivps "secret access by grant", "secrets are read per needed key" and "optional needs" decisions), and adds one thing ivps never needs: it stores the secrets a user types at deployment time, so the deployment can be replayed.
+secretspec is the only read path and securevault, behind it, the only store.
 
-Before mutation, Cloudify applies the runbook's names-only mappings and records which environment names are secrets - the `****` entries in inventory.
-It never demands or preflights secrets.
-When a recipe or verify hook fails because an environment variable is missing, the failure names that variable and points at the external supplier; the runbook's `inputs:`/`map:` (or, for a bare dispatch, the variable name) tells it which name that is.
-On replay from current inventory, the record's `****` entries are how Cloudify knows which names are secret; the runbook `map:` says which input name feeds them.
-Cloudify records the secret names but not their values, digests, project/profile/provider addresses, or mode/key selectors.
-A safe replay preserves ordinary recorded settings and takes secrets from the new invocation's environment, after mappings.
-It never restores a historical secret literal or calls a secret backend.
+### Three kinds of secret
 
-This removes the earlier capture modes, `store`/`fetch` interface, new policy file, file-only provider restriction, and provider-aware snapshot design from the MVP.
-The older Secret capture decision (ADR-034) remains history, superseded by Secrets enter through the environment (ADR-037).
-Optional secretspec-aware UX is future work, not a prerequisite of deployment or replay.
+- **Working secrets** are Cloudify's own: the remote sudo password, the local sudo password, the git hosting tokens. They exist before any deployment and are read, never written, by Cloudify.
+- **Deployment inputs** are secrets a package or runbook needs that the user supplies when the deployment is first made, such as the Guacamole admin password. They do not exist anywhere yet, so they come from the environment or a prompt, never from the vault, and Cloudify then stores them.
+- **ivps secrets** belong to ivps. When Cloudify runs ivps, ivps reads its own secrets; Cloudify never fetches them for it.
 
-The specification gaps named when this section landed are settled (2026-10-17):
+### Declaring needs
 
-- classification: explicit `secret NAME` markers plus the exact suffix list in Secret markers with suffixes (ADR-042); substring matching is retired, and complete removal of name-based recognition is deferred;
-- demands: none - a recipe or verify hook failing for a missing secret fails loudly and names it (graceful, Secrets enter through the environment, ADR-037);
-- record: root scalars, `****` names, root `user_forced` array, `failed: true`, version, revision, target;
-- provenance: the user-forced bit replaces the earlier set/store labels (Defaults ladder, ADR-038);
-- sharing: the operator owns secret-bearing installation sharing; the guard compares only declared non-secret values and never compares `****` entries;
-- input identity: replay failure reporting derives the missing-variable names from the runbook's `inputs:`/`map:` (bare dispatches: the variable name); current-state replay reads which names are secret from the record's `****` entries.
+A package declares its variables in `pkg/<pkg>/.remote-vars.yaml`, read on the controller with mikefarah yq v4 (version-checked at start, as ivps does).
+Each entry is a variable name with optional fields:
 
-Generated-secret UX and any guest-to-provider return channel stay deferred outside this implementation.
-Existing plaintext local snapshots are still unsafe until the implementation is changed; do not publish them.
+```yaml
+CLOUDIFY_GUACAMOLE_ADMIN_PASSWORD:
+  required: true
+  secret: true
+  why: log in to the Guacamole web console as the admin user
+  needed_for: [install, configure]
+CLOUDIFY_GUACAMOLE_ADMIN_USER:
+  default: guacadmin
+```
+
+- `required: true` makes the name required; `default:` makes it defaulted (the text is a display mirror, never a value); neither makes it optional. These are the three kinds the flat format had.
+- `secret: true` is the explicit secret marker; the suffix safety net still applies (Secret markers with suffixes, ADR-042).
+- `why` finishes the sentence "cloudify <command> <pkg> needs NAME to ...", exactly as in ivps's needs file.
+- `needed_for` lists the commands that need the secret, in the words the user types: `install`, `configure`, `uninstall`, `verify`. Absent, it is `[install, configure]`. `probe` uses `verify`'s list.
+- An optional secret is a secret that is neither required nor defaulted.
+
+Cloudify's working secrets are declared the same way in one file beside the `cloudify` script, `secret-needs.yaml`, keyed by command, like ivps's.
+The remote sudo password is needed by every dispatch to a remote host, by `shell` and by remote `exec`; the git tokens are declared by the packages that clone.
+
+A runbook declares nothing new: its `inputs:` and `map:` front matter already name which input feeds which package variable, and a secret need on a mapped package variable becomes a need on the runbook input.
+
+### Computing a run's needs
+
+Before the first side effect of a run, the controller computes the needs once for the whole run: every selected step's command and package, their dependencies, and the runbook map.
+The result is a list of names, each with its reason, whether it is optional, and where it comes from:
+
+- a working secret comes from the environment, then the vault;
+- a deployment input that the deployment has not recorded yet (no `****` entry for that name) is a **first supply**: environment, then a prompt; an optional one is used if present and never asked for;
+- a deployment input that the deployment has recorded is a **replay supply**: environment, then the vault; it is required even if its declaration says optional, because the deployment was made with it.
+
+A command that needs no secrets runs with no secret demand at all; a `verify` or `uninstall` is never refused for a secret it does not use.
+
+The check runs once per run, not per step: for a runbook between the preflight and the first manifest write, for a bare command before its deployment name is allocated.
+Values found are exported, so the child commands that run each step find them in their environment and fetch nothing again.
+
+`cloudify --needed-secrets <same arguments> [--json]` prints the names, reasons and grant line for that command, contacts nothing and changes nothing.
+A script can use it to fetch and inject the values itself (for example with `secretspec run`) and then run Cloudify, which then calls nothing.
+
+### Reading from the vault
+
+For each missing name, Cloudify writes a per-run secretspec file (mode 0600, deleted on exit) that declares the name with a `ref` to its vault path, and runs one `secretspec get NAME -f <file> --reason "cloudify <command>" --caller cloudify </dev/null`.
+It never reads in bulk and never parses secretspec's error text: a failure prints the message verbatim, then the grant line.
+
+Grant tokens come from `SV_TOKEN`, `SV_TOKENS`, or Cloudify's own token file `$XDG_RUNTIME_DIR/securevault/cloudify-tokens` (named through `SV_TOKENS_FILE`).
+Cloudify exports that file name to the ivps it runs, so one pasted token serves both.
+
+### Terminal or not
+
+What matters is whether a terminal can be opened, not who drives the run: an agent may run Cloudify in a terminal and a human may run it from a script.
+Detection is ivps's: standard error is a terminal and `/dev/tty` opens; `--no-input` or `CLOUDIFY_NO_INPUT=1` turns prompts off.
+
+- **With a terminal**, a missing vault read gets ivps's bounded wait: it names only the missing secrets and their grant lines, accepts a pasted token or a token-file update, retries only what is missing, and `q` aborts. A missing first-supply input gets a hidden prompt, typed twice.
+- **Without a terminal**, the run refuses before any side effect with ivps's refusal block: each missing name and why, the grant lines for vault reads, "set NAME and re-run" for first-supply inputs, and the exact Cloudify re-run command.
+
+### Vault paths
+
+A deployment input lives at `CLOUDIFY/<application>/<flavor>/<deployment>/<NAME>`, where NAME is the runbook input name, or the package variable name for a bare command (`_direct` application, `direct` flavor).
+A working secret lives at `CLOUDIFY/credentials/<NAME>`.
+secretspec only accepts plain identifiers as names, so Cloudify always asks for the plain NAME and the `ref` carries the path; securevault already accepts `/` in its keys.
+Entries also carry the tag `cloudify` and a description naming the deployment, for the owner's `sv list`; Cloudify never reads descriptions, which are owner-only.
+
+### Capture, overwrite and deletion
+
+Every securevault write and delete opens the vault, which needs the sudo password and the vault master password; agents never hold the master password.
+
+- **With a terminal**, Cloudify runs `sudo sv add <path> --force --tag cloudify --description ...` for each first-supply input after the needs check and before the first side effect, and the user types the passwords and the value.
+  `sv add` takes a value only as an argument or from a hidden prompt, so today the user types the value a second time; a securevault request asks for a value-on-stdin option so the value Cloudify already holds never appears in argv.
+- **Without a terminal**, the run goes ahead with the values from the environment and ends with a block listing the exact `sudo sv add` commands to run; until they are run, a replay of that deployment refuses for the missing secret.
+- Supplying a new value for a recorded input overwrites the entry the same way.
+- A secret generated on the target host is stored by the user with `cloudify deployment secret set <application>/<flavor>/<deployment> NAME`, which writes the entry and records the name as `****` on the deployment's records for the packages that declare it, so a replay asks for it.
+- Deleting a deployment deletes its entries, enumerated from the records' `****` names; the same rule applies to a successful teardown once teardown deletes records (Direct state is state with a mechanical lifecycle, ADR-044). Without a terminal the `sudo sv delete` commands are printed.
+
+Each machine has its own vault and copying between machines is manual; a replay on a machine whose vault lacks a secret refuses like any other missing secret.
+
+### Running ivps
+
+Cloudify always runs ivps in script mode (`IVPS_NO_INPUT=1`).
+When ivps refuses for a missing secret, Cloudify prints its block as is, replaces ivps's re-run line with Cloudify's own, and stops; no ivps call hides its error output.
+
+### What stays and what goes
+
+- `@base64:` stays as a way to write a multi-line value on one line in a defaults file; it is an encoding, not a secret backend. `@@` still escapes a leading `@`.
+- Every other `@backend:locator` value is refused with "supply it through the environment or the vault". The backend loader and its secret-resolve call are deleted.
+- The unused `value.<NAME>.digest` line in the dispatch context is deleted.
+- The all-or-nothing check that refused a run when any recorded secret was missing from the environment is deleted; the needs check replaces it.
+- Run snapshots carry `****` for secrets like records do; a replay from a snapshot takes secrets from the environment or the vault.
+- The plain-text credentials file is retired: its values move into the vault by hand, once, and the file is deleted, as ivps retired its own secrets file.
+- The dispatch context file still carries plaintext values (mode 0600, swept on exit), because the target process needs them, and the remote payload keeps its export names, order and bytes.
+
+### History
+
+Secret capture to secretspec (ADR-034) proposed opt-in capture with a file provider; Secrets enter through the environment (ADR-037) withdrew all capture and all secretspec calls for the MVP.
+Secret capture to securevault (ADR-047) brings capture back for deployment inputs only, through securevault with grants, and replaces ADR-037's "no secretspec call" and "no secret-demand preflight" rules; ADR-037's names-only records stand.

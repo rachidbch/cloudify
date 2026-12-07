@@ -2,7 +2,7 @@
 
 Concepts for the accepted state-model v2 design.
 
-Behavior and storage rules live in `REDESIGN.md`.
+Behavior and storage rules live in `PRD.md`.
 
 ## node
 
@@ -158,7 +158,7 @@ For secrets, the revised MVP accepts runtime values from the caller environment 
 
 Its runtime form is the resolved plaintext made available only for execution.
 
-Value precedence depends on the selected lifecycle phase and is defined in `REDESIGN.md`.
+Value precedence depends on the selected lifecycle phase and is defined in `PRD.md`.
 
 ## default
 

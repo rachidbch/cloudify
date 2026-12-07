@@ -7,7 +7,7 @@ Tracking: [State convergence (#17)](https://github.com/rachidbch/cloudify/issues
 ## Outcome and authority
 
 Implement Inventory owns current state (ADR-036), Environment-only secrets (ADR-037), Defaults ladder (ADR-038), Boolean failure marker (ADR-039), Secret markers with suffixes (ADR-042), and Unnamed deployment matching (ADR-031).
-The settled contract is in `REDESIGN.md`; this plan applies the final 2026-10-17 decisions, not superseded clauses in earlier ADRs or stale design paragraphs.
+The settled contract is in `PRD.md` (named `REDESIGN.md` until 2026-12-07); this plan applies the final 2026-10-17 decisions, not superseded clauses in earlier ADRs or stale design paragraphs.
 Do not reopen the settled design or implement Host origin and continuity (ADR-028).
 
 A fresh controller with recipes/runbooks, synchronized ivps inventory, and caller-supplied secret environment variables must continue current deployments without local manifests, events, or run snapshots.
@@ -143,25 +143,46 @@ The detached batch finished independently; historical PID 17044 is gone, and abs
 - [x] Close the tool gates and record-golden review.
   Acceptance batch green on `18472e6` (receipt `results/acceptance/20261017-221425/`): unit 827/827, fragile gate 152/152, canary 7/7, lint exit 0; schema fixture matrix green (22 valid / 39 invalid); payload goldens byte-identical - the pins remain schema fixtures + payload goldens. Two acceptance runs were interrupted by laptop sleep (evidence in LOGS); the test host never went red and nothing was healed. The converter removal is re-gated on the reverted HEAD `93f5fd3` (unit 821/821, gate 152/152, canary 7/7; receipt `results/acceptance/20261017-232056/`).
 
-### Environment-only secret plumbing (S3)
+### Secret supply, capture and replay (S3)
 
-Convergence record (2026-11-25 session, owner-driven, no code yet):
+Design: PRD.md "Secret supply, capture and replay"; decision: Secret capture to securevault (ADR-047), approved 2026-12-07 one question at a time.
+It replaces the 2026-11-25 convergence record for this slice, which contradicted Secrets enter through the environment (ADR-037) without a decision and misread several code facts (reviewed 2026-12-07).
 
-**Rung 1 (converged):** a secret is a name plus `****` in state; the value exists only in the caller's environment during one invocation. Nothing to change - already true since S2.
+**Starting facts (read 2026-12-07, HEAD `a7d540d`):**
+- Twelve flat declaration files exist; one is a test fixture (`fixture-split`). Five places read them directly besides the one enumerator.
+- Every dispatch copies every working secret into the remote payload, used or not; the eight payload goldens pin those export lines.
+- No prompt in Cloudify checks for a terminal; no ivps call sets script mode, and several hide ivps's error output.
+- The resupply check only runs for `configure` and `verify` under a named deployment; uninstall never reaches it.
+- Run snapshots store secret literals (mode 0600).
+- Teardown does not delete records yet (Direct state lifecycle, ADR-044, is still open in Unnamed deployment matching (S7)), so vault deletion hooks into `deployment delete` now and into teardown when that lands.
+- An uncommitted, unreviewed start of the declaration reader (`lib/vars.sh`, `lib/runbooks.sh`, `tests/unit/vars.bats`, dated 2026-12-06) is in the tree; it reads `secret`/`ops`/`why`. It is finished under step 1 with `ops` renamed `needed_for`, or discarded - never committed as is.
 
-**Rung 2 (converged):** the three problems at dispatch time - (i) the context file writes an unused `value.<NAME>.digest` sha256 line (secret-shaped litter; the plaintext-in-0600-transient-file is accepted design); (ii) `cloudify_context_applied_seed` refuses a whole run when any `****` name is missing from the env, before knowing what the run needs (blocks secret-free verify/uninstall); (iii) `_cloudify_resolve_var_value` calls `cloudify_secret_resolve` at runtime - but only one backend exists (`lib/secrets/base64.sh`, a transport trick, zero live references in real state: the machinery is theoretical). Decisions: per-operation needs declared at the package (option a) + secretspec as the one retrieval backend (option b), the ivps ADR-033/036 model: env first, one `secretspec get` per missing needed key, before any side effect, never a bulk export. `.remote-vars` becomes YAML with `ops:`/`why:` per secret. Runbook-level sharing stays names-only through the existing `inputs:`/`map:` (xfce-guacamole already does it: one `RDP_PASSWORD` input mapped into two package variables).
+**Fragile invariants touched** (docs/FRAGILE.md): one resolution per dispatch; 0600 context ownership and cleanup; caller-environment precedence; payload export names, order and bytes. The payload goldens must stay byte-identical through the whole slice, including the base64-reference golden.
 
-**Rung 3 (converged, build order):**
-1. `.remote-vars.yaml` reader (`cloudify_vars_declared_names` accepts yaml first, flat fallback), sweep all 12 existing files, delete the flat format in-slice.
-2. Delete the runtime backend resolution: `cloudify_secret_resolve` path in `_cloudify_resolve_var_value`, `lib/secrets.sh`, `lib/secrets/base64.sh`; a stored `@backend:` reference refuses with "supply it via the environment". The `t:`/`b:` ledger transport stays (line-safety for multiline values, not a backend).
-3. The new demand sequence at the controller before any side effect: compute needs for the operation (union of `ops`-matching package secrets, mapped back to runbook input names), env first, one `secretspec get` per missing key, refusal with why/grant-line/re-run command (no TTY) or the bounded interactive wait (TTY, ivps Mode B); delete the seeder's resupply gate. Proofs: env-present dispatch makes no secretspec call; missing needed secret on install refuses before side effect naming the input; verify/uninstall with recorded secrets but no `ops` match run to completion; one get per missing key only; interactive and non-interactive refusals pinned.
-Untouched: the transient 0600 context file with plaintext values, payload bytes (byte-exact goldens), record `****` form, ordinary required-variable validation.
+**Before code:**
+- [ ] Copy the test-selector persona from the laptop to cloudai (`~/.pi/agents/test-selector/`); without it every micro-step runs the whole unit suite.
+- [ ] Live read check through securevault: the owner runs `sudo sv add CLOUDIFY/test/X` and grants it; one `secretspec get X` through a `ref` to that path must return the value.
+- [ ] Cross-project notes: ivps - its "secretspec is the only secret store" decision and inventory doc say Cloudify will write `@secretspec:KEY` references; Cloudify records `****` names instead. securevault - request a value-on-stdin option for `sv add`.
 
-Work items:
-- [ ] Change 1: yaml declaration + 12-file sweep (tests: yaml-declared names enumerate identically; ops-aware needs; flat fallback green during migration).
-- [ ] Change 3: delete `@backend:` resolution and `lib/secrets/` (tests: stored reference refuses; multiline round-trip unchanged; no backend function called).
-- [ ] Change 2: needs computation + secretspec retrieval + seeder gate deletion (tests per the proofs above).
-- [ ] Close the tool and fragile gates; payload goldens byte-identical.
+**Build order** (each item: failing test first, then the least code; selector gate per micro-step):
+
+1. [ ] **Declaration file (Package variable declarations).** `.remote-vars.yaml` read with yq v4 (version check at start, like ivps); kinds required/defaulted/optional as today; `secret`, `why`, `needed_for`. Sweep the eleven package files and the fixture, move every direct reader of the flat file to the enumerator, rewrite the test fixtures, then delete the flat reader.
+   Proofs: yaml and flat declarations enumerate identically before the flat path goes; secret markers read from yaml; an invalid name or a malformed file fails loudly; `needed_for` defaults to install and configure.
+2. [ ] **Cleanup (Leftover secret plumbing).** Delete the digest line (context build, the record-form check, six test files); delete the `@backend:` loader and resolve call, keeping `@base64:` and `@@` as value encodings inside the value reader; any other `@x:` refuses naming the environment and the vault; `vars show --resolve` decodes base64 only; README updated.
+   Proofs: base64 golden byte-identical; multiline round trip unchanged; an `@other:` value refuses; no digest field anywhere in the context.
+3. [ ] **Needs computation and the flag.** One controller function computes a run's needs from commands, packages with dependencies, the runbook map and the deployment's `****` names: name, reason, optional, first or replay supply, vault path. `cloudify --needed-secrets <args> [--json]` prints it and contacts nothing. Working secrets declared in `secret-needs.yaml` beside the script.
+   Proofs: a mapped package secret becomes the input name; a verify whose packages do not need a secret lists none; an optional first-supply secret is listed optional, the same secret once recorded is required; the flag makes no secretspec call and writes nothing.
+4. [ ] **Reading and refusing.** Environment first, then one `secretspec get` per missing name through a per-run 0600 spec with `ref`s; Cloudify's token file exported as `SV_TOKENS_FILE`; terminal detection as ivps; bounded wait with a terminal, refusal block without one; the check runs once per run (runbook: after preflight, before the first manifest write; bare command: before the name is allocated) and exports what it found; the old resupply check is deleted.
+   Proofs: environment-present run makes no secretspec call; one get per missing key; missing needed secret refuses before any side effect, naming the input and why, with grant lines and the exact re-run command; verify and uninstall with recorded but unneeded secrets complete; wait and refusal both pinned with a stubbed secretspec (ivps's stub is the model).
+5. [ ] **Capture.** First-supply inputs: environment or hidden prompt typed twice; with a terminal `sudo sv add` per input before the first side effect, without one a printed store block at the end; overwrite on a new value; `cloudify deployment secret set` for host-generated secrets, recording the `****` name; `deployment delete` deletes the entries (printed without a terminal).
+   Proofs: replay after capture reads from the vault; replay with a missing entry refuses naming it; no value in argv, logs, records or events (stubbed `sv` records its argv).
+6. [ ] **Snapshots.** Snapshots carry `****` for classified names; replay from a snapshot takes secrets from the environment or the vault.
+   Proofs: no secret literal in a new snapshot; replay `--at` with the secret in the vault runs.
+7. [ ] **Working secrets.** Remote sudo password needed by remote dispatch, `shell` and remote `exec`; git tokens declared by the packages that clone; rclone and restic keys declared by their packages; values read through the vault; payload keeps every export line (empty when not needed for this run). Retire the credentials file and the `credentials` command, and the integration runner's direct reader of the file; the owner moves the values into the vault by hand once.
+   Proofs: payload goldens byte-identical; a package that clones refuses without the token, one that does not never asks for it.
+8. [ ] **Running ivps.** `IVPS_NO_INPUT=1` on every ivps call; no call hides ivps's error output; an ivps refusal block is relayed with Cloudify's re-run line.
+   Proofs: stubbed ivps refusal reaches the user with the replaced re-run line.
+9. [ ] **Close the slice.** Full ladder (`task acceptance`), fragile gate, payload goldens byte-identical, VERSION minor bump, README / runbooks README / package READMEs / HISTORY updated, then the owner's live run on one real deployment.
 
 ### Defaults ladder (S4)
 
@@ -243,7 +264,7 @@ Under all three: a `_direct` verify compares against its records (never defaults
 - [ ] Re-run full unit, fragile gate, lint, guacamole canary, and the scoped disposable multi-host/recovery E2E on final pushed HEAD.
   Agree any full registry sweep scope before executing it; production deployments are never test fixtures.
 - [ ] Verify the planned `0.4.0` pre-1.0 contract release version, bumped at Marker sweep and suffix fallback (S1), including CLI/version override behavior.
-- [ ] Close README, runbook/package documentation, schema README, REDESIGN, roadmap, HISTORY, and LOGS; do not edit CHANGELOG or harness files without consent.
+- [ ] Close README, runbook/package documentation, schema README, PRD, roadmap, HISTORY, and LOGS; do not edit CHANGELOG or harness files without consent.
 - [ ] Remove temporary conversion readers/fixtures only after the approved migration reports zero old artifacts; no permanent runtime dual reader.
 - [ ] Finish bounded spec/technical reviews under the project review budgets, address findings, and record final evidence before PR/merge.
 
@@ -255,7 +276,7 @@ The two-level definition stays as ruled: level 1 writes the recipe and runbook f
 
 ## Deferred and protected
 
-No NATS permission broker, ivps path/XDG redesign, Host origin and continuity (ADR-028), guest-generated secret channel, secretspec generation/serve/aware UX, historical secret cleanup, or unrelated wording sweep.
+No NATS permission broker, ivps path/XDG redesign, Host origin and continuity (ADR-028), automatic guest-generated secret channel (the manual store command is in Secret supply, capture and replay (S3)), secretspec generation/serve, cross-machine vault copying, historical secret cleanup, or unrelated wording sweep.
 Do not mutate live affine, youtube-mcp, octop, t3code, or the Guacamole oracle pair; oracle adoption is separate work.
 Existing unsafe historical snapshots remain private and unchanged.
 
@@ -272,7 +293,7 @@ Existing unsafe historical snapshots remain private and unchanged.
   Schema evolution (`1c959de`), writer/reader cutover (`04bf366`..`e3845df`) are landed; acceptance batch green (unit 821/821, gate 152/152, canary 7/7, lint 0) after the converter revert.
   Also fixed `cloudify_is_package` to a real exit predicate - three dead exit-code guards now work (adoption guard, recipe printer, install preflight).
   Rachid scrapped the converter command (2026-10-17): conversion is manual, one app at a time, inferring state from the world first.
-  Remaining before merge: the live conversion campaign (manual, one application at a time, G4 per app, ADR-043) and the S9 cleanup; Environment-only secret plumbing (S3) is the next implementation slice.
+  Remaining before merge: the live conversion campaign (manual, one application at a time, G4 per app, ADR-043) and the S9 cleanup; Secret supply, capture and replay (S3) is the next implementation slice.
   Technical review found one new-local/input-name collision; isolated classification in a pure helper and passed a regression covering all six new temporary names plus child exports before verification.
   AGENTS.md's classification architecture sentence remains unchanged pending the requested consent; no harness edits were made.
 - Full lint found SC2046 on the existing numeric `date +%s` expansion in the remote template; added one localized explanatory shellcheck comment, with no executable change.

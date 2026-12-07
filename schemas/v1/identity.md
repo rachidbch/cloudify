@@ -2,7 +2,7 @@
 
 Status: normative for schema_version 1.
 Frozen under Phase 1 of `plans/archived/state-model-v2-attempt1.md` tasks 1.3 and 1.4, before any v2 writer exists; recovery and completion are tracked through `PLAN.md`.
-Implementation contract: `REDESIGN.md` section "Identity", decision: `ADR.md` ADR-022 point 1.
+Implementation contract: `PRD.md` section "Identity", decision: `ADR.md` ADR-022 point 1.
 
 ## Scope
 

@@ -180,7 +180,7 @@ It replaces the 2026-11-25 convergence record for this slice, which contradicted
    Proofs: no secret literal in a new snapshot; replay `--at` with the secret in the vault runs.
 7. [x] **Working secrets.** DONE `a7f763c` (2026-12-08; first part `f92a445`). Remote sudo password needed by remote dispatch, `shell` and remote `exec`; git tokens declared by the packages that clone; rclone and restic keys declared by their packages; values read through the vault; payload keeps every export line (empty when not needed for this run). Retire the credentials file and the `credentials` command, and the integration runner's direct reader of the file; the owner moves the values into the vault by hand once.
    Proofs: payload goldens byte-identical; a package that clones refuses without the token, one that does not never asks for it.
-8. [x] **Running ivps.** DONE (2026-12-08). `IVPS_NO_INPUT=1` on every ivps call; no call hides ivps's error output; an ivps refusal block is relayed with Cloudify's re-run line.
+8. [x] **Running ivps.** DONE `0ba0b32` (2026-12-08). `IVPS_NO_INPUT=1` on every ivps call; no call hides ivps's error output; an ivps refusal block is relayed with Cloudify's re-run line.
    Proofs: stubbed ivps refusal reaches the user with the replaced re-run line.
 9. [ ] **Close the slice.** Full ladder (`task acceptance`), fragile gate, payload goldens byte-identical, VERSION minor bump, README / runbooks README / package READMEs / HISTORY updated, then the owner's live run on one real deployment.
 

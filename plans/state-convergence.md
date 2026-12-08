@@ -166,7 +166,7 @@ It replaces the 2026-11-25 convergence record for this slice, which contradicted
 
 **Build order** (each item: failing test first, then the least code; selector gate per micro-step):
 
-1. [ ] **Declaration file (Package variable declarations).** `.remote-vars.yaml` read with yq v4 (version check at start, like ivps); kinds required/defaulted/optional as today; `secret`, `why`, `needed_for`. Sweep the eleven package files and the fixture, move every direct reader of the flat file to the enumerator, rewrite the test fixtures, then delete the flat reader.
+1. [x] **Declaration file (Package variable declarations).** DONE `005cccb` (2026-12-08). `.remote-vars.yaml` read with yq v4 (version check at start, like ivps); kinds required/defaulted/optional as today; `secret`, `why`, `needed_for`. Sweep the eleven package files and the fixture, move every direct reader of the flat file to the enumerator, rewrite the test fixtures, then delete the flat reader.
    Proofs: yaml and flat declarations enumerate identically before the flat path goes; secret markers read from yaml; an invalid name or a malformed file fails loudly; `needed_for` defaults to install and configure.
 2. [ ] **Cleanup (Leftover secret plumbing).** Delete the digest line (context build, the record-form check, six test files); delete the `@backend:` loader and resolve call, keeping `@base64:` and `@@` as value encodings inside the value reader; any other `@x:` refuses naming the environment and the vault; `vars show --resolve` decodes base64 only; README updated.
    Proofs: base64 golden byte-identical; multiline round trip unchanged; an `@other:` value refuses; no digest field anywhere in the context.

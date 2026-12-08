@@ -182,7 +182,7 @@ It replaces the 2026-11-25 convergence record for this slice, which contradicted
    Proofs: payload goldens byte-identical; a package that clones refuses without the token, one that does not never asks for it.
 8. [x] **Running ivps.** DONE `0ba0b32` (2026-12-08). `IVPS_NO_INPUT=1` on every ivps call; no call hides ivps's error output; an ivps refusal block is relayed with Cloudify's re-run line.
    Proofs: stubbed ivps refusal reaches the user with the replaced re-run line.
-9. [ ] **Close the slice.** Full ladder (`task acceptance`), fragile gate, payload goldens byte-identical, VERSION minor bump, README / runbooks README / package READMEs / HISTORY updated, then the owner's live run on one real deployment.
+9. [~] **Close the slice.** Ladder DONE (2026-12-08, HEAD `c7fb4ef`: unit 754/754, gate 155/155, canary 7/7, GREEN moved, 8 payload goldens byte-identical, VERSION 0.5.0); the owner's live run and the live securevault read check remain. Full ladder (`task acceptance`), fragile gate, payload goldens byte-identical, VERSION minor bump, README / runbooks README / package READMEs / HISTORY updated, then the owner's live run on one real deployment.
 
 ### Defaults ladder (S4)
 

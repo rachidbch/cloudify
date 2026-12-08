@@ -1,5 +1,12 @@
 # Cloudify — Session History
 
+## 2026-12-08 — S3 step 9 (part): full acceptance ladder green; GREEN moved to `c7fb4ef`
+
+- Ladder on HEAD `c7fb4ef`, receipt `results/acceptance/20261208-233135/`: unit 754/754 (`results/unit.tjnkgSGx/report.tap`), fragile gate 155/155 (`results/gate.QNgOOpGk/report.tap`), canary 7/7 (`results/canary.49kWF3GO/report.tap`), batch exit 0. `results/acceptance/GREEN` now holds `c7fb4ef`.
+- The eight payload goldens pass `sha256sum -c` (byte-identical to the slice's start). VERSION is 0.5.0.
+- `task` is not installed on this machine, so the batch ran with a stand-in that executes the three Taskfile commands unchanged (`unit`, `gate`, `test-canary`).
+- Left for Rachid: the live securevault read check (needs sudo) and the live run on one real deployment.
+
 ## 2026-12-08 — S3 step 9 (part): release 0.5.0, and the one unit failure of the first ladder
 
 - `VERSION` 0.4.0 -> 0.5.0 (`37e57ff`); `AGENTS.md` configuration bullet rewritten for the two secret kinds and `lib/ivps.sh`.

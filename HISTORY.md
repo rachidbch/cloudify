@@ -1,5 +1,10 @@
 # Cloudify — Session History
 
+## 2026-12-08 — S3 step 9 (part): release 0.5.0, and the one unit failure of the first ladder
+
+- `VERSION` 0.4.0 -> 0.5.0 (`37e57ff`); `AGENTS.md` configuration bullet rewritten for the two secret kinds and `lib/ivps.sh`.
+- First acceptance ladder (unit first): 753/754, the only failure being `declaration gate: ... .version` on `pkg/todo.txt` (receipt `results/acceptance/20261208-232406/`, report `results/unit.liq7jhYQ/report.tap`). Cause read from the TAP: the tracked recipe `pkg/todo.txt/init.sh` has no `.version`, and `.gitignore` lists `todo.txt` (a personal-files rule) so a `.version` there could never be committed. Why it passed at the previous GREEN is not established. Fix: `pkg/todo.txt/.version` = `1.0.0` (the convention of the other recipes), force-tracked via a `!/pkg/todo.txt/` exception in `.gitignore`. No test was changed.
+
 ## 2026-12-08 — S3 step 8: every ivps call goes through one wrapper
 
 - New `lib/ivps.sh`: `cloudify_ivps` runs ivps in script mode (`IVPS_NO_INPUT=1`), exports Cloudify's grant token file (`SV_TOKENS_FILE`) so one pasted grant serves both tools, passes stdout and the exit status through, and relays stderr live. When ivps refuses for a missing secret, the block is printed as ivps wrote it, except that its re-run lines (`ivps ...`, `SV_TOKEN=<token> ivps ...`) become the Cloudify command the user typed (`_CLOUDIFY_ARGV`); without a recorded command line the block is untouched. `cloudify_ivps_probe` is for questions whose "no" is an expected answer (is this a node, a known host): ordinary errors stay quiet, a refusal block is always relayed.

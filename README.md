@@ -324,12 +324,8 @@ takes a path, a basename or a timestamp prefix; the default is the most recently
 written snapshot. A replayed value is never printed and never passed on a
 command line, and the replay's own snapshot records the values it replayed.
 
-**Snapshot security warning:** current run snapshots can contain literal secret values and unclassified step outputs.
-They are local files under Cloudify state, not part of an ivps-inventory-only commit, but mode 0600 is not encryption.
-Keep them out of Git, shared directories, and unencrypted backups.
-Safe snapshots and environment-only replay are tracked in ROADMAP.md: future snapshots retain ordinary values and secret names only.
-Replay must use the new invocation's required secret environment variables after runbook mappings, never overwrite them with historical literals, and fail before mutation when required supply is missing.
-Cloudify does not select or call a secret manager (Secrets enter through the environment, ADR-037).
+**Secrets in snapshots** (ADR-047): a snapshot records every classified secret as `value.<NAME>: ****`, like the records. A replay does not export a `****` line: the run's needs check supplies the name from the environment (which wins) or the deployment's vault entry, and refuses before any change when neither has it. Lines carried forward from an older snapshot that kept a literal are written as `****` too.
+**Snapshot security warning:** snapshots written before this change can still contain literal secret values, and step outputs (`output.*`) are not classified. Snapshots are local 0600 files under Cloudify state, which is not encryption: keep them out of Git, shared directories, and unencrypted backups.
 
 ### Environment Variables
 

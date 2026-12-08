@@ -297,7 +297,9 @@ EOF
 
     local snap
     snap=$(_snapshot exec-add)
-    grep -q "^value.DEP_KEY: kept$" "$snap"
+    # DEP_KEY is classified secret by its suffix (ADR-042): kept, as **** (ADR-047).
+    grep -q "^value.DEP_KEY: \*\*\*\*$" "$snap"
+    ! grep -q "kept" "$snap" || false
     grep -q "^value.PKG_ONLY: from-package$" "$snap"
     grep -q "^value.ENV_WINS: from-env$" "$snap"
     [ "$(grep -c '^value\.' "$snap")" -eq 3 ]
@@ -357,4 +359,29 @@ EOF
     [ "$status" -eq 0 ]
     [ "$(cat "$CLOUDIFY_TMP/phase-order")" = "verify" ]
     rm -f "$CLOUDIFY_TMP/phase-order"
+}
+
+@test "execute: classified secrets are **** in the run snapshot - no literal, other values as before" {
+    rubric "snapshots carry **** for classified names, like records (ADR-047)"
+    mkdir -p "$CLOUDIFY_DIR/pkg/demo"
+    decl_write demo 'secret DB_PASSWORD' 'PLAIN_SETTING'
+    export CLOUDIFY_APPLICATION=execapp CLOUDIFY_FLAVOR=default CLOUDIFY_DEPLOYMENT_NAME=exec-mask
+    export DB_PASSWORD=snap-s3cret-literal PLAIN_SETTING=visible
+    local rb="$CLOUDIFY_TMP/mask.md"
+    _make_runbook "$rb" <<'EOF'
+---
+targets: guest
+---
+```bash step=install target=guest pkg=demo id=one
+echo ok
+```
+EOF
+    run cloudify_runbook_execute "$rb" --target guest=cloudai:xfce-test
+    unset DB_PASSWORD PLAIN_SETTING
+    [ "$status" -eq 0 ]
+    local snap
+    snap=$(_snapshot exec-mask)
+    grep -q '^value.DB_PASSWORD: \*\*\*\*$' "$snap"
+    grep -q '^value.PLAIN_SETTING: visible$' "$snap"
+    ! grep -q snap-s3cret-literal "$snap" || false
 }

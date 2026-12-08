@@ -53,7 +53,7 @@ Classification uses `secret: true` in package `.remote-vars.yaml` and runbook `i
 Either qualifying mapping side makes the input and its aliases secret; the sweep replaces substring guessing but does not remove the suffix safety net.
 Complete removal of name-based recognition is deferred to ROADMAP.md.
 The input-name API still returns bare names, without annotations.
-Legacy reference classification, secret-demand preflight, and unsafe snapshots remain until their separate implementation slices; this marker sweep does not make old snapshots safe.
+New run snapshots record classified secrets as `****` and the needs check supplies them at replay (ADR-047); snapshots written before that can still hold literals.
 Do not assume an input's origin in secretspec supplies Cloudify with classification or a persistent secret location.
 
 ## Application commands and the deployment manifest
@@ -167,11 +167,11 @@ Targetless canonical applications are not supported by the current manifest cont
 A canonical runbook also writes the deployment manifest; a path outside the tree carries no identity and writes no manifest.
 
 Each run writes a 0600 snapshot in the deployment's state-tree runs dir (`~/.local/state/cloudify/deployments/<app>/<flavor>/<name>/runs/<utc>.yaml`) - target bindings, raw values by name, step outputs.
-**Security warning:** current snapshots can contain plaintext secrets and unclassified step outputs.
+A classified secret is recorded as `value.<NAME>: ****`, never its value (ADR-047).
+**Security warning:** step outputs are not classified, and snapshots written before secrets were masked can still hold plaintext secrets.
 Mode 0600 restricts readers but does not encrypt the file.
-Keep snapshots out of Git, shared directories, and unencrypted backups; current snapshots are not safe publication artifacts.
-`cloudify deployment replay <application>[/<flavor>] --name <name> [--at <run>]` seeds bindings and values from the selected snapshot and executes the same engine.
-Secrets enter through the environment (ADR-037) replaces the provider-aware replay proposal: future safe snapshots record secret names only and replay requires the caller to supply their values again.
+Keep snapshots out of Git, shared directories, and unencrypted backups; snapshots are not publication artifacts.
+`cloudify deployment replay <application>[/<flavor>] --name <name> [--at <run>]` seeds bindings and values from the selected snapshot and executes the same engine; a `****` secret is supplied by the run's needs check, from the environment first, then the deployment's vault entry.
 Validate after application mappings so an input such as `RDP_PASSWORD` can supply both package aliases.
 Do not overwrite those environment values with historical literals or load secret values from current inventory.
 Missing required supply must fail before mutation; the optional-secret rule and exact marker format remain to be settled.

@@ -1,5 +1,13 @@
 # Cloudify — Session History
 
+## 2026-12-08 — S3 step 6: snapshots carry `****`; replay takes secrets from the environment or the vault
+
+- **Snapshots**: the run snapshot writes `value.<NAME>: ****` for every classified name (package `secret: true` markers, runbook secret inputs, the map, the suffix safety net - the same classifier the display uses), including lines a replay carries forward from an older snapshot that still holds a literal.
+- **Replay**: a `****` line is not exported; its name goes to the needs check (`CLOUDIFY_NEEDS_REPLAY_NAMES`) as a replay supply, so the environment wins and otherwise one `secretspec get` reads the deployment's vault entry; a missing entry refuses before any step runs. The replay prints the names it will supply.
+- **Test changed on purpose**: `runbook-exec.bats` "the snapshot adds declared names and keeps every deployment key" kept `value.DEP_KEY: kept`; `DEP_KEY` is secret by its suffix, so the key is now kept as `****` (not a FRAGILE pinning test; step 6's stated outcome).
+- **Harness note**: the selector (GLM) again listed `tests/unit/utils.bash` (the file is `utils.bats`) as a DROP; all 31 PICK paths existed and ran unchanged.
+- **Docs**: README and runbooks README now describe masked snapshots; the warnings keep what is still true - older snapshots may hold literals and step outputs are unclassified.
+
 ## 2026-12-08 — S3 step 5 (part): capture into securevault, the prompt, and vault deletion
 
 - **Capture**: the needs check now lists the deployment inputs it was given (from the environment or the prompt, never one read from the vault) and `cloudify_needs_capture` stores them at `CLOUDIFY/<app>/<flavor>/<deployment>/<NAME>` once the deployment is named and before the first side effect - for a runbook right after the check, for a bare command right after its name is minted. With a terminal, one `sudo sv add <path> --value-stdin --force --no-prompt --tag cloudify --description "cloudify <id>"` each, the value piped on stdin (securevault ADR-013, checked in its code and history before use); a failed write stops the run. Without one the run goes ahead and the router's exit cleanup prints the exact store commands, by variable name. A new value for a recorded input overwrites the entry. The list is cleared once used, so a step's child command never captures again.

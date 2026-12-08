@@ -1520,6 +1520,17 @@ function cloudify_runbook_execute() {
             value_lines+=("${_vline[$vname]}")
         done
     fi
+    # Classified secrets are **** in the snapshot, as in the records (ADR-047):
+    # a replay takes them from the environment or the vault. Lines carried from
+    # an older snapshot that kept a literal are masked the same way.
+    local _smarkers _si _sname
+    _smarkers=$(_cloudify_vars_display_secret_names) ||
+        die "runbook execute: cannot classify secret names for the run's snapshot."
+    for _si in "${!value_lines[@]}"; do
+        _sname="${value_lines[_si]#value.}"
+        _sname="${_sname%%:*}"
+        _cloudify_vars_is_secret "$_sname" "$_smarkers" && value_lines[_si]="value.$_sname: ****"
+    done
 
     # 4/5. Walk the steps, streaming their output, collecting step outputs.
     local status="succeeded" fail_msg="" started_at finished_at
@@ -1807,7 +1818,7 @@ function cloudify_deployment_replay() {
     done
 
     local line key raw value snap_runbook=""
-    local -a value_names=() seeded_targets=()
+    local -a value_names=() seeded_targets=() secret_names=()
     local -a target_args=()
     while IFS= read -r line || [[ -n "$line" ]]; do
         [[ -n "$line" && "$line" == *:* ]] || continue
@@ -1828,6 +1839,12 @@ function cloudify_deployment_replay() {
                     die "deployment replay: '$snapshot': malformed value name '$key'."
                 _cloudify_vars_reserved "$key" &&
                     die "deployment replay: '$snapshot' records the framework-owned var '$key' — refusing to seed it."
+                # A secret is recorded as ****: the run's needs check supplies
+                # it from the environment or the vault (ADR-047).
+                if [[ "$raw" == "****" ]]; then
+                    secret_names+=("$key")
+                    continue
+                fi
                 # Resolve before exporting (the env path is a pass-through). The
                 # value stays in this process's environment, never in output.
                 value=$(_cloudify_resolve_var_value "$key" "$raw") ||
@@ -1851,6 +1868,10 @@ function cloudify_deployment_replay() {
             targets_str=$(IFS=','; printf '%s' "${seeded_targets[*]}")
         msg "Replay: $snapshot"
         msg "Seeded values (names only): ${names_str:-<none>}"
+        if ((${#secret_names[@]})); then
+            msg "Secrets (from the environment or the vault): $(IFS=','; printf '%s' "${secret_names[*]}")"
+            export CLOUDIFY_NEEDS_REPLAY_NAMES="${secret_names[*]}"
+        fi
         msg "Seeded targets: ${targets_str:-<none>}"
     fi
 

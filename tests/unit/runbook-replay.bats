@@ -496,3 +496,60 @@ RB
     [ "$status" -ne 0 ]
     [[ "$output" == *"no manifest"* ]]
 }
+
+@test "replay: a **** secret in the snapshot comes from the vault or the environment; the new snapshot keeps ****" {
+    rubric "replay from a snapshot takes secrets from the environment or the vault (ADR-047)"
+    mkdir -p "$CLOUDIFY_DIR/pkg/demo"
+    : > "$CLOUDIFY_DIR/pkg/demo/init.sh"
+    decl_write demo 'secret DB_PASSWORD'
+    export CLOUDIFY_NO_INPUT=1 XDG_RUNTIME_DIR="$CLOUDIFY_TMP/run"
+    IVPS_NODES+=(cloudai:xfce-test)
+    export SPEC_CALLS="$CLOUDIFY_TMP/spec-calls"
+    : > "$SPEC_CALLS"
+    # secretspec: the deployment's DB_PASSWORD entry holds from-vault.
+    cat > "$STUB_DIR/secretspec" <<'STUB'
+#!/usr/bin/env bash
+echo "secretspec $*" >> "$SPEC_CALLS"
+if grep -q 'item = "CLOUDIFY/replay-vault/default/replay-vault/DB_PASSWORD"' "$4" && [[ -z "${VAULT_EMPTY:-}" ]]; then
+    printf from-vault; exit 0
+fi
+echo "Error: no entry" >&2; exit 1
+STUB
+    chmod +x "$STUB_DIR/secretspec"
+    local rb="$CLOUDIFY_TMP/vault.md"
+    _make_runbook "$rb" <<EOF
+---
+targets: guest
+---
+\`\`\`bash step=install target=guest pkg=demo id=one
+printf 'pw=%s\n' "\$DB_PASSWORD" > "$CLOUDIFY_TMP/vault-seen"
+\`\`\`
+EOF
+    _snapshot_write replay-vault 20260101T000000Z.yaml "$rb" \
+        'target.guest: cloudai:xfce-test' 'value.DB_PASSWORD: ****'
+    unset DB_PASSWORD
+
+    run cloudify_deployment_replay replay-vault --name replay-vault --at 20260101T000000Z.yaml --yes
+    [ "$status" -eq 0 ] || { echo "REPLAY OUT: $output"; return 1; }
+    [ "$(cat "$CLOUDIFY_TMP/vault-seen")" = "pw=from-vault" ]
+    [ "$(grep -c '^secretspec get DB_PASSWORD' "$SPEC_CALLS")" -eq 1 ]
+    [[ "$output" != *from-vault* ]]
+    local new
+    new=$(ls -1t "$(cloudify_state_runs_dir replay-vault default replay-vault)"/*.yaml | head -1)
+    grep -q '^value.DB_PASSWORD: \*\*\*\*$' "$new"
+    ! grep -q from-vault "$new" || false
+
+    subrubric "the environment wins: no vault read"
+    : > "$SPEC_CALLS"
+    DB_PASSWORD=from-env run cloudify_deployment_replay replay-vault --name replay-vault --at 20260101T000000Z.yaml --yes
+    [ "$status" -eq 0 ] || { echo "REPLAY OUT: $output"; return 1; }
+    [ "$(cat "$CLOUDIFY_TMP/vault-seen")" = "pw=from-env" ]
+    ! grep -q '^secretspec get DB_PASSWORD' "$SPEC_CALLS" || false
+
+    subrubric "missing from the vault without a terminal: refused, naming it, nothing run"
+    rm -f "$CLOUDIFY_TMP/vault-seen"
+    VAULT_EMPTY=1 run cloudify_deployment_replay replay-vault --name replay-vault --at 20260101T000000Z.yaml --yes
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"Could not get DB_PASSWORD from the vault at CLOUDIFY/replay-vault/default/replay-vault/DB_PASSWORD"* ]]
+    [ ! -e "$CLOUDIFY_TMP/vault-seen" ]
+}

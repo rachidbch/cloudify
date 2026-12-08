@@ -111,7 +111,9 @@ cloudify_needs_steps_declare_secrets() {
 #                may be empty: shell, exec)
 #   map          the runbook map, `PACKAGE_VAR=INPUT[,...]`: a mapped package
 #                secret becomes a need on the input
-#   recorded     `PKG<TAB>NAME` lines (cloudify_needs_recorded)
+#   recorded     `PKG<TAB>NAME` lines (cloudify_needs_recorded); a name in
+#                CLOUDIFY_NEEDS_REPLAY_NAMES (a replayed snapshot's **** lines)
+#                counts as recorded too
 #   deployment   empty when the name is not allocated yet
 # supply: working (environment, then CLOUDIFY/credentials/<NAME>), first (a
 # deployment input not recorded yet: environment, then a prompt; optional when
@@ -164,7 +166,9 @@ function cloudify_needs_compute() {
                 [[ -n "$name" ]] || continue
                 [[ ",$ops," == *",$word,"* ]] || continue
                 input="${mapped[$name]:-$name}"
-                if [[ -n "${recorded["$p/$name"]:-}" ]]; then
+                if [[ -n "${recorded["$p/$name"]:-}" ||
+                    " ${CLOUDIFY_NEEDS_REPLAY_NAMES:-} " == *" $name "* ||
+                    " ${CLOUDIFY_NEEDS_REPLAY_NAMES:-} " == *" $input "* ]]; then
                     sup=replay; o=false
                 else
                     sup=first; o=false

@@ -21,7 +21,7 @@
 #     name is printed.
 #
 # Comparisons read the ONE parsed dispatch context (cloudify_context_load):
-# secrets compare by reference or digest, non-secrets by source form - never
+# secrets compare as name markers, non-secrets by source form - never
 # plaintext.
 
 set -Eeuo pipefail
@@ -174,8 +174,8 @@ function cloudify_state_match_deployment() {
     # application requires a name (ADR-031, Rachid's ruling 2026-09-21). A
     # differing - or unprovable - configuration refuses, naming the existing
     # deployments; never a silent fork, and never a converge on unproven
-    # equality (a digest-only secret the run did not resupply is exactly
-    # that: unprovable).
+    # equality (a secret the run did not resupply is exactly that:
+    # unprovable).
     if (( ${#candidates[@]} > 0 )); then
         local listed=""
         local cname2

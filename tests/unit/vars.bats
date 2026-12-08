@@ -99,10 +99,21 @@ _collect() {
     [ "$output" = "$(printf 'line1\nline2')" ]
 }
 
-@test "resolver dies on an unknown backend" {
-    run _cloudify_resolve_var_value MYVAR "@nope:whatever"
+@test "resolver refuses any @x: value other than @base64:, naming the environment and the vault" {
+    rubric "the @backend: lookup is removed; @base64: stays an encoding (ADR-047)"
+    local ref
+    for ref in "@nope:whatever" "@vault:kv/t" "@secretspec:KEY"; do
+        run _cloudify_resolve_var_value MYVAR "$ref"
+        [ "$status" -ne 0 ]
+        [[ "$output" == *MYVAR* ]]
+        [[ "$output" == *environment* ]]
+        [[ "$output" == *vault* ]]
+    done
+    subrubric "no secret-backend loader is left"
+    run declare -F cloudify_secret_resolve
     [ "$status" -ne 0 ]
-    [[ "$output" == *"unknown secret backend"* || "$output" == *"nope"* ]]
+    run declare -F cloudify_secret_backend_base64
+    [ "$status" -ne 0 ]
 }
 
 @test "resolver dies on a malformed reference" {
@@ -553,7 +564,7 @@ make_walker_fixture() {
     ! grep -qx DEBUG "$CLOUDIFY_TMP/names"
 }
 
-@test "walker: file-store value is resolved through the secret backend (R4)" {
+@test "walker: a file-store @base64: value is decoded (R4)" {
     mkdir -p "$CLOUDIFY_DIR/pkg/walk"
     local encoded
     encoded=$(printf 's3cr3t' | base64 -w0)

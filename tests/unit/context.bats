@@ -292,7 +292,8 @@ candidate_file() {
     [ "$(cloudify_context_read "$CTX" value.SPEC.form)" = "reference" ]
     [ "$(cloudify_context_read "$CTX" value.SPEC.reference)" = "@base64:$b64" ]
     [ "$(cloudify_context_read "$CTX" value.SPEC.secret)" = "true" ]
-    [ "$(cloudify_context_read "$CTX" value.SPEC.digest)" = "" ]
+    run cloudify_context_read "$CTX" value.SPEC.digest
+    [ "$status" -ne 0 ]
 
     reset_stores
     export SPEC="@base64:$b64"
@@ -439,7 +440,11 @@ candidate_file() {
     cloudify_context_build install "$DEP" install "$cand" foo > /dev/null
     [ "$FIXTURE_SECRET" = "fixture-secret-value-xyz" ]
     [ "$(cloudify_context_read "$CTX" value.FIXTURE_SECRET.secret)" = "true" ]
-    [ -n "$(cloudify_context_read "$CTX" value.FIXTURE_SECRET.digest)" ]
+    subrubric "no digest field: the unused secret digest is gone (ADR-047)"
+    run cloudify_context_read "$CTX" value.FIXTURE_SECRET.digest
+    [ "$status" -ne 0 ]
+    run grep -c '\.digest:' "$CTX"
+    [ "$output" = "0" ]
 
     subrubric "the raw source form IS the plaintext and lives in the context (the record needs it)"
     [ "$(cloudify_context_read "$CTX" value.FIXTURE_SECRET.raw)" = "t:fixture-secret-value-xyz" ]
@@ -478,7 +483,8 @@ candidate_file() {
 
     cloudify_context_build install "$DEP" install "$cand" foo > /dev/null
     [ "$(cloudify_context_read "$CTX" value.PLAIN_NAME.secret)" = "true" ]
-    [ -n "$(cloudify_context_read "$CTX" value.PLAIN_NAME.digest)" ]
+    run cloudify_context_read "$CTX" value.PLAIN_NAME.digest
+    [ "$status" -ne 0 ]
 }
 
 # --- the read surface -------------------------------------------------------
@@ -503,7 +509,8 @@ candidate_file() {
     [ "$(cloudify_context_read "$CTX" value.SPEC.form)" = "literal" ]
     [ "$(cloudify_context_read "$CTX" value.SPEC.secret)" = "false" ]
     [ "$(cloudify_context_read "$CTX" value.SPEC.reference)" = "" ]
-    [ "$(cloudify_context_read "$CTX" value.SPEC.digest)" = "" ]
+    run cloudify_context_read "$CTX" value.SPEC.digest
+    [ "$status" -ne 0 ]
 
     subrubric "absent fields are non-zero, never empty success"
     run cloudify_context_read "$CTX" value.NOPE.source
@@ -530,24 +537,23 @@ candidate_file() {
 
 # --- single resolution: the label and the value cannot disagree -------------
 
-@test "the recorded label and digest follow the one resolution, never a second store read" {
+@test "the recorded label and raw form follow the one resolution, never a second store read" {
     rubric "one secret name (MATRIX_SECRET) through each single source"
     declare_pkg foo MATRIX_SECRET
     local cand
     cand=$(candidate_file foo)
 
     # Builds, then asserts the label names the source that provably supplied the
-    # exported literal and the digest is that literal's digest.
+    # exported literal and the raw form is that literal's.
     check_case() {
-        local case="$1" exported="$2" label="$3" digest
+        local case="$1" exported="$2" label="$3"
         subrubric "case=$case"
         cloudify_context_build install "$DEP" install "$cand" foo > /dev/null
         step "exported='${MATRIX_SECRET:-}' label=$label"
         [ "${MATRIX_SECRET:-}" = "$exported" ]
         [ "$(cloudify_context_read "$CTX" value.MATRIX_SECRET.source)" = "$label" ]
         [ "$(cloudify_context_read "$CTX" value.MATRIX_SECRET.secret)" = "true" ]
-        digest="$(printf '%s' "$exported" | sha256sum | cut -d' ' -f1)"
-        [ "$(cloudify_context_read "$CTX" value.MATRIX_SECRET.digest)" = "sha256:$digest" ]
+        [ "$(cloudify_context_read "$CTX" value.MATRIX_SECRET.raw)" = "t:$exported" ]
     }
 
     subrubric "environment only"
@@ -574,7 +580,7 @@ candidate_file() {
     set_global MATRIX_SECRET global-value
     check_case global global-value global
 
-    subrubric "all four present: the label and the digest follow the same winner (env)"
+    subrubric "all four present: the label and the raw form follow the same winner (env)"
     reset_stores
     unset MATRIX_SECRET
     set_deployment MATRIX_SECRET deployment-value
@@ -886,7 +892,6 @@ candidate_file() {
         printf 'value.AFFINE_PORT.secret: false\n'
         printf 'value.AFFINE_PORT.declaration: none\n'
         printf 'value.AFFINE_PORT.reference: \n'
-        printf 'value.AFFINE_PORT.digest: \n'
         printf 'value.AFFINE_PORT.raw: t:8787\n'
     } > "$ctx"
     cloudify_context_load "$ctx"

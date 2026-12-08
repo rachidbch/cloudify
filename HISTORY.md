@@ -1,5 +1,12 @@
 # Cloudify — Session History
 
+## 2026-12-08 — S3 step 2: leftover secret plumbing removed; cross-project notes written
+
+- **Cleanup (Leftover secret plumbing)**: the unused `value.<NAME>.digest` line is gone from the dispatch context and from the record-form check (six test files updated, as the plan names). The `@backend:` loader (`lib/secrets.sh`, `lib/secrets/base64.sh`) and its resolve call are deleted; the value reader decodes `@base64:` itself and keeps the `@@` escape. Any other `@x:` value, read from a store or written with `vars set`, is refused naming the variable, the environment and the vault. `vars show --resolve` decodes base64 only. README, the dev skill and the lint glob updated.
+- **Kept on purpose**: an `@base64:` value is still classified secret and recorded as `****`, as before; reclassifying it as plain would rewrite protected context tests and needs Rachid's go. The applied-seed file keeps its always-empty third column (a separate internal format the plan does not name). The context's `form`/`reference` fields stay.
+- **Cross-project notes** (local branches, not pushed): ivps `docs/cloudify-secret-references` (`cd2eb49`) - its secretspec decision point (5) and `docs/ops/inventory.md` still say Cloudify writes `@secretspec:<KEY>`; Cloudify records `****` names instead. securevault `docs/cloudify-usage` (`c6e1ac1`) - no request: `sv add --value-stdin` (its ADR-013), `sv delete --force` and `/` keys already exist; the note lists what Cloudify relies on.
+- **Harness note**: the test selector's step-2 answer listed two DROP paths that do not exist (`tests/unit/de deployment-show-unset.bats`, `tests/unit/targets.sh-none`); its PICK set was valid and run unchanged. A persona/SELECT.md tightening is Rachid's call.
+
 ## 2026-12-08 — S3 step 1: package declarations move to `.remote-vars.yaml`
 
 - **Declaration file (Package variable declarations)**: every package declares its variables in `pkg/<pkg>/.remote-vars.yaml` (one `NAME: {fields}` entry per line; fields `required`, `default`, `secret`, `why`, `needed_for`), read with mikefarah yq v4 by one jq schema program in `lib/vars.sh`. A malformed file, an invalid name, an unknown field or a bad command word stops with the file and the fault named; a leftover flat `.remote-vars` stops with a conversion hint. `needed_for` takes command words (install, configure, uninstall, verify; default install and configure) and applies to secrets only. The 2026-12-06 work in progress was finished, `ops` renamed `needed_for`.

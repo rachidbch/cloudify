@@ -55,7 +55,7 @@ teardown() {
 
 # --- fixture helpers -------------------------------------------------------
 
-# _ctx_value <name> <form> <secret> <declaration> <reference> <digest> <raw>
+# _ctx_value <name> <form> <secret> <declaration> <reference> <raw>
 # One context value block, exactly the shapes the builder writes.
 _ctx_value() {
     printf 'value.%s.source: environment\n' "$1"
@@ -63,8 +63,7 @@ _ctx_value() {
     printf 'value.%s.secret: %s\n' "$1" "$3"
     printf 'value.%s.declaration: %s\n' "$1" "$4"
     printf 'value.%s.reference: %s\n' "$1" "$5"
-    printf 'value.%s.digest: %s\n' "$1" "$6"
-    printf 'value.%s.raw: %s\n' "$1" "$7"
+    printf 'value.%s.raw: %s\n' "$1" "$6"
 }
 
 # _write_context [extra lines on stdin] - the run's dispatch context, target
@@ -170,7 +169,7 @@ _record_count() {
 
     local ctx bf got
     ctx=$(_write_context <<EOF
-$( _ctx_value PORT literal false none '' '' 't:8080' )
+$( _ctx_value PORT literal false none '' 't:8080' )
 package.nginx.instance: default
 EOF
     )
@@ -187,7 +186,7 @@ EOF
 
     local ctx bf got
     ctx=$(_write_context <<EOF
-$( _ctx_value PORT literal false none '' '' 't:8080' )
+$( _ctx_value PORT literal false none '' 't:8080' )
 package.nginx.instance: default
 EOF
     )
@@ -203,7 +202,7 @@ EOF
 
     local ctx bf got
     ctx=$(_write_context <<EOF
-$( _ctx_value PORT literal false none '' '' 't:8080' )
+$( _ctx_value PORT literal false none '' 't:8080' )
 package.nginx.instance: default
 EOF
     )
@@ -222,7 +221,7 @@ EOF
 
     local ctx bf got
     ctx=$(_write_context <<EOF
-$( _ctx_value PORT literal false none '' '' 't:8080' )
+$( _ctx_value PORT literal false none '' 't:8080' )
 package.nginx.instance: default
 EOF
     )
@@ -241,7 +240,7 @@ EOF
     _seed_manifest web default main $'primary\tlocalhost\tweb1\t\tlocalhost'
     _seed_record web default main nginx default "{\"TOKEN\":$(_secret)}"
     ctx=$(_write_context <<EOF
-$( _ctx_value TOKEN reference true explicit '@vault:prod/token' '' 't:@vault:prod/token' )
+$( _ctx_value TOKEN reference true explicit '@vault:prod/token' 't:@vault:prod/token' )
 package.nginx.instance: default
 EOF
     )
@@ -254,7 +253,7 @@ EOF
     _seed_manifest web default main $'primary\tlocalhost\tweb1\t\tlocalhost'
     _seed_record web default main nginx default "{\"TOKEN\":$(_secret)}"
     ctx=$(_write_context <<EOF
-$( _ctx_value TOKEN literal true explicit '' 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' 't:redacted' )
+$( _ctx_value TOKEN literal true explicit '' 't:redacted' )
 package.nginx.instance: default
 EOF
     )
@@ -265,7 +264,7 @@ EOF
 @test "no match: covered package set must equal the candidate's recorded set" {
     local ctx bf got
     ctx=$(_write_context <<EOF
-$( _ctx_value PORT literal false none '' '' 't:8080' )
+$( _ctx_value PORT literal false none '' 't:8080' )
 package.nginx.instance: default
 EOF
     )
@@ -295,7 +294,7 @@ EOF
 
     local ctx bf got
     ctx=$(_write_context <<EOF
-$( _ctx_value PORT literal false none '' '' 't:8080' )
+$( _ctx_value PORT literal false none '' 't:8080' )
 package.nginx.instance: default
 EOF
     )
@@ -310,7 +309,7 @@ EOF
 @test "namespace: matching never crosses _direct" {
     local ctx bf got
     ctx=$(_write_context <<EOF
-$( _ctx_value PORT literal false none '' '' 't:8080' )
+$( _ctx_value PORT literal false none '' 't:8080' )
 package.nginx.instance: default
 EOF
     )
@@ -336,7 +335,7 @@ EOF
     commit=$(git -C "$CLOUDIFY_TMP/repo" rev-parse HEAD)
 
     ctx=$(_write_context <<EOF
-$( _ctx_value PORT literal false none '' '' 't:8080' )
+$( _ctx_value PORT literal false none '' 't:8080' )
 package.nginx.instance: default
 EOF
     )

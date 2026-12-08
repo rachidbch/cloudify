@@ -73,7 +73,6 @@ setup() {
         printf 'value.PORT.secret: false\n'
         printf 'value.PORT.declaration: none\n'
         printf 'value.PORT.reference: \n'
-        printf 'value.PORT.digest: \n'
         printf 'value.PORT.raw: t:8080\n'
         printf 'package.nginx.instance: default\n'
         printf 'package.openssl.instance: default\n'

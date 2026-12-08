@@ -162,7 +162,7 @@ It replaces the 2026-11-25 convergence record for this slice, which contradicted
 **Before code:**
 - [x] Copy the test-selector persona from the laptop to cloudai (`~/.pi/agents/test-selector/`); without it every micro-step runs the whole unit suite. Done 2026-12-07.
 - [ ] Live read check through securevault: the owner runs `sudo sv add CLOUDIFY/test/X` and grants it; one `secretspec get X` through a `ref` to that path must return the value.
-- [ ] Cross-project notes: ivps - its "secretspec is the only secret store" decision and inventory doc say Cloudify will write `@secretspec:KEY` references; Cloudify records `****` names instead. securevault - request a value-on-stdin option for `sv add`.
+- [x] Cross-project notes (done 2026-12-08: ivps branch `docs/cloudify-secret-references`, securevault branch `docs/cloudify-usage`, both local; securevault already had value-on-stdin): ivps - its "secretspec is the only secret store" decision and inventory doc say Cloudify will write `@secretspec:KEY` references; Cloudify records `****` names instead. securevault - request a value-on-stdin option for `sv add`.
 
 **Build order** (each item: failing test first, then the least code; selector gate per micro-step):
 

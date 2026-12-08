@@ -23,12 +23,6 @@ set -Eeuo pipefail
 [[ -n "${_CLOUDIFY_VARS_LOADED:-}" ]] && return 0
 _CLOUDIFY_VARS_LOADED=1
 
-# Secret backends (lib/secrets/*.sh) are needed by the value resolver below.
-if [[ -z "${_CLOUDIFY_SECRETS_LOADED:-}" ]]; then
-    # shellcheck source=/dev/null
-    source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/secrets.sh"
-fi
-
 # Framework-owned names a file store must never set (L5): a rogue
 # `DEBUG: true`, `CLOUDIFY_REMOTE_USER: evil` or `CLOUDIFY_FORCE: true` would
 # retarget execution or flip the control channel (dispatch flags, target id).
@@ -182,14 +176,22 @@ function _cloudify_identity_check_step_id() {
     die "Invalid ${1:-step id} '${2:-}' (expected a leading alphanumeric followed by alphanumerics, '.', '_' or '-', and no path separator or control character)."
 }
 
+# The refusal for an `@<x>:` value other than the `@base64:` encoding: the
+# `@backend:` lookup is gone (Secret capture to securevault, ADR-047).
+_cloudify_vars_ref_refusal() {
+    printf "Var %s: '@%s:' values are no longer read - set %s in the environment, or let Cloudify read it from the vault (securevault through secretspec). Only '@base64:' (an encoding) and the '@@' escape remain." \
+        "$1" "$2" "$1"
+}
+
 # Resolve a raw value to its literal form (R4).
-#   plain      -> identity
-#   @@foo      -> @foo (escape a literal leading @)
-#   @b:locator -> cloudify_secret_backend_<b> locator
-# Prints the resolved value; returns non-zero on malformed reference, unknown
-# backend, or backend failure. Callers must die on non-zero (never forward empty).
+#   plain         -> identity
+#   @@foo         -> @foo (escape a literal leading @)
+#   @base64:text  -> the decoded text (an encoding for multi-line values)
+# Prints the resolved value; returns non-zero on a malformed value, invalid
+# base64 or any other `@x:` form. Callers must die on non-zero (never forward
+# empty).
 _cloudify_resolve_var_value() {
-    local name="$1" raw="$2" ref backend locator
+    local name="$1" raw="$2" ref out
     if [[ "$raw" == @@* ]]; then
         printf '%s' "${raw#@}"
         return 0
@@ -200,12 +202,18 @@ _cloudify_resolve_var_value() {
     fi
     ref="${raw#@}"
     if [[ "$ref" != *:* || "$ref" == :* || "$ref" == *: ]]; then
-        log_error "Var $name: malformed secret reference (expected @<backend>:<locator> or @@literal)."
+        log_error "Var $name: malformed value (expected @base64:<text>, or @@ for a literal leading '@')."
         return 1
     fi
-    backend="${ref%%:*}"
-    locator="${ref#*:}"
-    cloudify_secret_resolve "$name" "$backend" "$locator"
+    if [[ "${ref%%:*}" != base64 ]]; then
+        log_error "$(_cloudify_vars_ref_refusal "$name" "${ref%%:*}")"
+        return 1
+    fi
+    out=$(printf '%s' "${ref#*:}" | base64 -d 2>/dev/null) || {
+        log_error "Var $name: invalid @base64: text."
+        return 1
+    }
+    printf '%s' "$out"
 }
 
 # Export one value from a file store, honouring the ledger and the reserved guard.
@@ -310,7 +318,7 @@ _cloudify_vars_chmod() {
 # a `@base64:` reference the flat reader + resolver round-trip (R6/L4).
 # A value starting with `@` must be a valid reference or the `@@` escape (R1b-7).
 _cloudify_vars_file_set() {
-    local file="$1" key="$2" value="$3" strict="${4:-}" _ref _backend
+    local file="$1" key="$2" value="$3" strict="${4:-}" _ref
     [[ -n "$key" ]] || die "Usage: cloudify vars set <key> <value>"
     if [[ -n "$strict" ]]; then
         [[ "$key" =~ ^[A-Z_][A-Z0-9_]*$ ]] || die "Invalid var name: $key (use UPPERCASE_WITH_UNDERSCORES)"
@@ -320,10 +328,9 @@ _cloudify_vars_file_set() {
     if [[ "$value" == @* && "$value" != @@* ]]; then
         _ref="${value#@}"
         if [[ "$_ref" != *:* || "$_ref" == :* || "$_ref" == *: ]]; then
-            die "Var $key: value starts with '@' — use '@@' for a literal leading '@' or '@<backend>:<locator>' for a secret reference."
+            die "Var $key: value starts with '@' — use '@@' for a literal leading '@' or '@base64:<text>' for an encoded value."
         fi
-        _backend="${_ref%%:*}"
-        declare -F "cloudify_secret_backend_$_backend" >/dev/null 2>&1 || die "Var $key: unknown secret backend '$_backend'."
+        [[ "${_ref%%:*}" == base64 ]] || die "$(_cloudify_vars_ref_refusal "$key" "${_ref%%:*}")"
     fi
     if [[ "$value" == *$'\n'* ]]; then
         value="@base64:$(printf '%s' "$value" | base64 -w0)"

@@ -48,7 +48,6 @@
 #   value.<NAME>.form     literal|reference
 #   value.<NAME>.secret   true|false
 #   value.<NAME>.reference  the @<backend>:<locator> text when form=reference
-#   value.<NAME>.digest   sha256:<hex> of a literal secret
 #   value.<NAME>.raw      the raw source form, `t:<text>` or `b:<base64>`, i.e.
 #                        the exact text the registry record and the run snapshot
 #                        must contain. See lib/vars.sh:_cloudify_vars_raw_encode.
@@ -180,7 +179,7 @@ function cloudify_context_applied_seed() {
                 elif (.value | contains("\n") or contains("\t") or contains("\u0001")) then "b:" + (.value | @base64)
                 else "t:" + .value end)]
             | join("\u001f")' "$rec" 2>/dev/null) || continue
-        local line n kind digest raw rest
+        local line n kind raw rest
         while IFS= read -r line; do
             [[ -n "$line" ]] || continue
             n="${line%%$'\x1f'*}"
@@ -190,11 +189,6 @@ function cloudify_context_applied_seed() {
         done <<< "$rows"
     done <<< "$records"
     printf '%s\n' "$seed"
-}
-
-# _cloudify_context_sha256 <text> - lowercase hex digest, computed at build time.
-_cloudify_context_sha256() {
-    printf '%s' "${1:-}" | sha256sum | cut -d' ' -f1
 }
 
 # _cloudify_context_cleanup_tmp <path...> - remove the temps this module made.
@@ -215,9 +209,9 @@ _cloudify_context_cleanup_tmp() {
 # declared candidate names seed; framework-owned names are refused by the
 # emit itself. no-clobber keeps a pre-set caller env value winning.
 _cloudify_context_seed_walk() {
-    local label="$1" seed="${CLOUDIFY_APPLIED_SEED:-}" line n kind digest raw
+    local label="$1" seed="${CLOUDIFY_APPLIED_SEED:-}" line n kind raw
     [[ -n "$seed" && -f "$seed" ]] || return 0
-    while IFS=$'\x1f' read -r n kind digest raw; do
+    while IFS=$'\x1f' read -r n kind _ raw; do
         [[ -n "$n" ]] || continue
         [[ -n "${_ctx_candidate[$n]:-}" ]] || continue
         [[ "$kind" == value ]] || continue
@@ -428,7 +422,7 @@ function cloudify_context_build() {
         fi
     done <<< "$mapped_secrets"
 
-    local name label form ref is_secret digest
+    local name label form ref is_secret
     local -a resolved=()
     if [[ -s "$ledger" ]]; then
         while IFS= read -r name; do
@@ -458,10 +452,6 @@ function cloudify_context_build() {
                 is_secret=true
                 declaration="heuristic"
             fi
-            digest=""
-            if [[ "$form" == "literal" && "$is_secret" == "true" ]]; then
-                digest="sha256:$(_cloudify_context_sha256 "${!name:-}")"
-            fi
 
             printf 'value.%s.source: %s\n' "$name" "$label"
             printf 'value.%s.form: %s\n' "$name" "$form"
@@ -471,7 +461,6 @@ function cloudify_context_build() {
             # heuristic alone is heuristic, everything else is none.
             printf 'value.%s.declaration: %s\n' "$name" "$declaration"
             printf 'value.%s.reference: %s\n' "$name" "$ref"
-            printf 'value.%s.digest: %s\n' "$name" "$digest"
             # The raw source form, in the transport encoding, so a multiline
             # value stays on one line. This is what lets the registry record and
             # the run snapshot be built without reopening a source.
@@ -629,17 +618,16 @@ _cloudify_context_value_field() {
 
 # cloudify_context_value_json <name> - the lean recorded form of one resolved
 # name, exactly the lean package-state/event value shape: a classified secret
-# is the marker string "****" (never a value, digest, or provider location),
+# is the marker string "****" (never a value or provider location),
 # a non-secret its decoded source form as a native JSON string. Fail closed on
 # a missing field, inconsistent secret metadata or a malformed raw form.
 function cloudify_context_value_json() {
     local name="${1:?}"
-    local form secret declaration reference digest raw
+    local form secret declaration reference raw
     form=$(_cloudify_context_value_field "$name" form)
     secret=$(_cloudify_context_value_field "$name" secret)
     declaration=$(_cloudify_context_value_field "$name" declaration)
     reference=$(_cloudify_context_value_field "$name" reference)
-    digest=$(_cloudify_context_value_field "$name" digest)
     raw=$(_cloudify_context_value_field "$name" raw)
     case "$form" in literal | reference) ;; *) die "context: value '$name' has malformed form '$form'." ;; esac
     case "$secret" in true | false) ;; *) die "context: value '$name' has malformed secret '$secret'." ;; esac
@@ -655,7 +643,7 @@ function cloudify_context_value_json() {
         printf '"****"'
         return 0
     fi
-    [[ -z "$reference" && -z "$digest" ]] || die "context: value '$name' is not secret but carries a reference or digest."
+    [[ -z "$reference" ]] || die "context: value '$name' is not secret but carries a reference."
     [[ "$declaration" == "none" ]] || die "context: value '$name' is not secret but declares '$declaration'."
     case "$raw" in
         t:*) printf '%s' "${raw#t:}" | jq -Rs '.' ;;

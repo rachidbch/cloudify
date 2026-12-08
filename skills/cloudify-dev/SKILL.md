@@ -76,4 +76,4 @@ Framework specifics: `task test-unit` runs bats in `cloudai:cloudify`; unit test
 
 - Update `HISTORY.md` every turn (no separate journal); end with `git status --short` clean.
 - ADRs are numbered and append-only; plans live in `plans/`.
-- `shellcheck` clean; lint covers `lib/*.sh`, `lib/shadows/*.sh`, `lib/secrets/*.sh`, `cloudify`, `pkg/*/{init,install,configure,uninstall,verify}.sh`.
+- `shellcheck` clean; lint covers `lib/*.sh`, `lib/shadows/*.sh`, `cloudify`, `pkg/*/{init,install,configure,uninstall,verify}.sh`.

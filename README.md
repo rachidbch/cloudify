@@ -221,18 +221,19 @@ A name is forwarded only when a source knows it: a `.remote-vars.yaml` declarati
 any of the four file stores. An ambient env var no source mentions never enters
 the payload.
 
-**Secret references.** A value may be a reference instead of a literal:
-`@base64:<base64>` decodes a value (the way to store a multi-line secret on one
-line); `@@literal` escapes a literal leading `@`. A failed or unknown backend
-aborts the run — an empty value is never forwarded. Backends are shell files in
-`lib/secrets/` (the built-in one is `base64`).
-Base64 contains a recoverable value, not a safe secret location; do not publish such references through inventory sync.
-Its removal or explicit insecure handling, including replacement of its multiline-storage role, is tracked in ROADMAP.md.
-Classification uses explicit `secret NAME` markers plus exact uppercase endings `_PASSWORD`, `_SECRET`, `_TOKEN`, `_KEY`, `_PWD` (Secret markers with suffixes, ADR-042).
+**Value encodings.** A stored value may be written `@base64:<base64>`, the way
+to keep a multi-line value on one line (it is decoded before use, and still
+recorded as a secret name `****`); `@@literal` escapes a literal leading `@`.
+Any other `@<x>:` value is refused, naming the variable: set it in the
+environment, or let Cloudify read it from the vault (Secret capture to
+securevault, ADR-047). Invalid base64 aborts the run — an empty value is never
+forwarded.
+Base64 is a recoverable value, not a safe secret location; do not publish it through inventory sync.
+Classification uses explicit `secret: true` declarations plus exact uppercase endings `_PASSWORD`, `_SECRET`, `_TOKEN`, `_KEY`, `_PWD` (Secret markers with suffixes, ADR-042).
 Shipped secrets have explicit markers; substring guessing is replaced, while complete removal of name-based recognition is deferred in ROADMAP.md.
 `vars declared` shows secret annotations and masks marked default mirrors; `vars show/list` also masks marked package variables and active runbook aliases across stores unless `--reveal` is used.
 The revised MVP design is Secrets enter through the environment (ADR-037): an external wrapper supplies secrets; Cloudify records names, not secret values or provider addresses.
-The `@backend:` reference syntax describes current code; Secret supply, capture and replay (S3) removes it, keeping `@base64:` as a multi-line encoding and moving secrets to secretspec and securevault (see PRD.md).
+Secret supply, capture and replay (S3) moves secrets to secretspec and securevault (see PRD.md); the `@backend:` lookup is already gone.
 
 **Reserved names.** `CLOUDIFY_REMOTE_USER`, `CLOUDIFY_REMOTE_PWD`, `DEBUG`,
 `CLOUDIFY_BOOTSTRAP_URL`, `CLOUDIFY_UPDATE_DELAY`, `CLOUDIFY_FORCE`,
@@ -255,7 +256,7 @@ cloudify vars set FOO bar --deployment my-cluster
 cloudify app run my-cluster --name prod
 ```
 
-`vars show`/`vars list` mask secret-looking values (`PASSWORD|TOKEN|SECRET|KEY`) by default; add `--reveal` to print them. `vars show <key> --resolve` decodes a `@backend:locator` reference.
+`vars show`/`vars list` mask secret-looking values (`PASSWORD|TOKEN|SECRET|KEY`) by default; add `--reveal` to print them. `vars show <key> --resolve` decodes a `@base64:` value.
 
 `cloudify --on <node> install <pkg>` then forwards the deployment vars to the host.
 Deployment values beat package and global values; the caller env still wins.
@@ -297,7 +298,7 @@ application identity, so the run records no deployment manifest.
 
 `cloudify deployment replay <application>[/<flavor>] [--name <name>] [--at <run>] [--phase <phase>]` re-runs a recorded run: it seeds
 the environment from the snapshot (target bindings, and each `value.<NAME>`
-resolved - a stored `@base64:`/`@backend:` reference is decoded here, so a step
+resolved - a stored `@base64:` value is decoded here, so a step
 receives the value, never the literal) and then uses the same engine. `--at`
 takes a path, a basename or a timestamp prefix; the default is the most recently
 written snapshot. A replayed value is never printed and never passed on a
@@ -395,7 +396,6 @@ lib/
   runbooks.sh         Runbook engine: parse, target binding, preflight, run, replay
   pkg-config.sh       Sources lib/vars.sh for package-config consumers (reader lives there)
   vars.sh             Six-source var helpers + precedence walker core + resolver
-  secrets.sh          Secret-backend loader (sources lib/secrets/*.sh)
   hosts.sh            Host inventory (list, filter by tags)
   os.sh               OS detection (distro, version, arch)
   package-api.sh      Public pkg_* plugin API used by package recipes

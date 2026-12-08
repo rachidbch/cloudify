@@ -178,6 +178,7 @@ EOF
     [ "$status" -eq 0 ]
     run cloudify_vars_global_write AT_UNKNOWN "@nope:x"
     [ "$status" -ne 0 ]
+    [[ "$output" == *environment* && "$output" == *vault* ]]
 }
 
 # --- T6: vars declared ---

@@ -1,5 +1,13 @@
 # Cloudify — Session History
 
+## 2026-12-08 — S3 step 1: package declarations move to `.remote-vars.yaml`
+
+- **Declaration file (Package variable declarations)**: every package declares its variables in `pkg/<pkg>/.remote-vars.yaml` (one `NAME: {fields}` entry per line; fields `required`, `default`, `secret`, `why`, `needed_for`), read with mikefarah yq v4 by one jq schema program in `lib/vars.sh`. A malformed file, an invalid name, an unknown field or a bad command word stops with the file and the fault named; a leftover flat `.remote-vars` stops with a conversion hint. `needed_for` takes command words (install, configure, uninstall, verify; default install and configure) and applies to secrets only. The 2026-12-06 work in progress was finished, `ops` renamed `needed_for`.
+- **Sweep**: the twelve flat files (eleven packages plus the `fixture-split` fixture) converted and checked identical on names, kinds, mirrors and secret markers before the flat reader was deleted; README, both skills, runbooks README and package READMEs repointed.
+- **yq on every host (Rachid's ruling)**: the host-side child re-enumerates declarations, so `cloudify init` now runs `cloudify_ensure_yq` on every run before its once-per-machine cookie; PRD.md and ADR-047 amended.
+- **Found and fixed**: two readers fed declarations through `< <(...)`, which swallows a reader's stop; a malformed file would have let the context build continue without secret markers. Both now read first and stop (new context test, failed first). The test host's yq (v4.52.5) silently ignores an alternative-operator rewrite in `yq -i` that v4.54 applies; the fixture helper uses the plain path form.
+- **Tests**: fixtures write yaml through the shared `decl_write`/`decl_mark_secret` helpers (tests/helpers/common.bash), protected tests converted with Rachid's go, each checking what it checked before. Fragile invariants touched: payload export names, order and bytes; secret classification; the declaration gate. Gate green, eight payload goldens byte-identical.
+
 ## 2026-12-07 — Harness adapted for long `/goal` runs
 
 - **What `/goal` is** (Claude Code docs, "Keep Claude working toward a goal"): a session-scoped completion condition, up to 4,000 characters, judged after every turn by a small model that reads only the conversation and never runs anything. It clears when met, when judged impossible, or on an error the user must fix; background work defers judging. No settings here disable it.

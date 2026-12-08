@@ -93,7 +93,7 @@ _declare() {
     local pkg="$1"
     shift
     mkdir -p "$CLOUDIFY_DIR/pkg/$pkg"
-    printf '%s\n' "$@" > "$CLOUDIFY_DIR/pkg/$pkg/.remote-vars"
+    decl_write "$pkg" "$@"
 }
 
 _field() {

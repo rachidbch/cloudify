@@ -19,11 +19,11 @@ device flow), driven by the `t3code` runbook.
   pinned to the exact version path; `Restart=always`.
 - Lingering is enabled for the user (server survives logout, starts at boot).
 
-## Config (declared in `.remote-vars`; recipe default stays runtime truth)
+## Config (declared in `.remote-vars.yaml`; recipe default stays runtime truth)
 
 - `T3CODE_CHANNEL` (default `nightly`) - stable | nightly | preview.
 - `T3CODE_VERSION` (default empty = newest on the channel; empty is NOT
-  mirrored as a value in `.remote-vars`).
+  mirrored as a value in `.remote-vars.yaml`).
 - `T3CODE_USER` (default `t3`).
 - `T3CODE_PORT` (default `3773`) - verified real default (docs don't name it).
 

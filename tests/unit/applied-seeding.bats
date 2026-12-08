@@ -49,7 +49,7 @@ setup() {
 
     # One cloudify package with the declared names the tests use.
     mkdir -p "$CLOUDIFY_DIR/pkg/nginx"
-    printf 'PORT=\nMODE=\nTOKEN=\nTOKREF=\nASET=\nBSTORE=\n' > "$CLOUDIFY_DIR/pkg/nginx/.remote-vars"
+    decl_write nginx 'PORT=' 'MODE=' 'TOKEN=' 'TOKREF=' 'ASET=' 'BSTORE='
 
     export CLOUDIFY_CONTEXT_FILE="$CLOUDIFY_TMP/ctx"
     export CLOUDIFY_APPLICATION=web CLOUDIFY_FLAVOR=default CLOUDIFY_DEPLOYMENT_NAME=main

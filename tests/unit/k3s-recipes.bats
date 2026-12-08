@@ -45,10 +45,10 @@ teardown() {
     done
 }
 
-@test ".remote-vars declarations match the cluster secrets" {
-    grep -qx "K3S_TOKEN" "$REAL_PKG/k3s-server/.remote-vars"
-    grep -qx "K3S_TOKEN" "$REAL_PKG/k3s-agent/.remote-vars"
-    grep -qx "K3S_URL" "$REAL_PKG/k3s-agent/.remote-vars"
-    grep -qx "K3S_SERVER" "$REAL_PKG/k3s-cli/.remote-vars"
-    grep -qx "K3S_CONTEXT" "$REAL_PKG/k3s-cli/.remote-vars"
+@test ".remote-vars.yaml declarations match the cluster secrets" {
+    grep -q "^K3S_TOKEN: .*required: true.*secret: true" "$REAL_PKG/k3s-server/.remote-vars.yaml"
+    grep -q "^K3S_TOKEN: .*required: true.*secret: true" "$REAL_PKG/k3s-agent/.remote-vars.yaml"
+    grep -q "^K3S_URL: {required: true}" "$REAL_PKG/k3s-agent/.remote-vars.yaml"
+    grep -q "^K3S_SERVER: {required: true}" "$REAL_PKG/k3s-cli/.remote-vars.yaml"
+    grep -q "^K3S_CONTEXT: {required: true}" "$REAL_PKG/k3s-cli/.remote-vars.yaml"
 }

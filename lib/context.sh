@@ -56,9 +56,8 @@
 # The target triple travels in CLOUDIFY_CONTEXT_TARGET, else _CLOUDIFY_CUR_TARGET
 # (the router's per-dispatch triple), so it never becomes a command argument.
 #
-# Secret classification is the explicit `secret <NAME>` declaration marker in
-# `.remote-vars` (a shape every existing declaration reader already ignores, so
-# it is backward compatible), the explicit `@<backend>:<locator>` reference form,
+# Secret classification is the explicit `secret: true` declaration field in
+# `.remote-vars.yaml`, the explicit `@<backend>:<locator>` reference form,
 # plus the shared anchored suffix safety net (ADR-042).
 
 [[ -n "${_CLOUDIFY_CONTEXT_LOADED:-}" ]] && return 0
@@ -70,7 +69,7 @@ _cloudify_context_name_is_secret() {
 }
 
 # _cloudify_context_secret_names <pkg> - explicit secret-marked names from a
-# package's .remote-vars, one per line. The marker is a `secret NAME` line.
+# package's .remote-vars.yaml, one per line. The marker is `secret: true`.
 _cloudify_context_secret_names() {
     [[ -n "${1:-}" ]] || return 0
     _cloudify_vars_secret_names "$1"
@@ -307,14 +306,17 @@ function cloudify_context_build() {
     local -A _ctx_visit=()
 
     _cloudify_context_walk_pkgs() {
-        local pkg="${1:-}" _sname recipe deps dep
+        local pkg="${1:-}" _sname _snames recipe deps dep
         [[ -n "$pkg" ]] || return 0
         [[ -n "${_ctx_visit[$pkg]:-}" ]] && return 0
         _ctx_visit[$pkg]=1
         printf '%s\n' "$pkg" >> "$order"
+        # Read first: a malformed declaration stops the build (a process
+        # substitution would swallow it and drop the secret markers).
+        _snames=$(_cloudify_context_secret_names "$pkg") || exit 1
         while IFS= read -r _sname; do
             [[ -n "$_sname" ]] && _ctx_secret[$_sname]=1
-        done < <(_cloudify_context_secret_names "$pkg")
+        done <<< "$_snames"
         cloudify_vars_pkg_read "$pkg" > /dev/null
 
         recipe=$(cloudify_package_recipe_path "$pkg" 2>/dev/null) || return 0
@@ -491,7 +493,7 @@ function cloudify_context_build() {
             if [[ -n "$_inst_var" ]]; then
                 _cloudify_identity_check_name "package instance variable" "$_inst_var"
                 cloudify_vars_declared_names "$_pkg" | cut -f1 | grep -qx "$_inst_var" \
-                    || die "package '$_pkg': instance variable '$_inst_var' is not declared in .remote-vars."
+                    || die "package '$_pkg': instance variable '$_inst_var' is not declared in .remote-vars.yaml."
                 # The instance key lands in state paths and result lines
                 # (both logged) - a secret-classified value can never be it.
                 # Explicit `secret` declarations and the masking name

@@ -1,0 +1,11 @@
+# pkg/zitadel - remote var NAMES (ADR-007): value lives in the caller env or
+# ~/.config/cloudify/pkgs/zitadel.yaml, never in the repo.
+# Secrets must not contain single quotes or control chars (payload landmine L1).
+CLOUDIFY_ZITADEL_DOMAIN: {required: true}
+CLOUDIFY_ZITADEL_VERSION: {default: "v4.19.3"}
+CLOUDIFY_ZITADEL_MASTERKEY: {required: true, secret: true, why: "encrypt Zitadel's stored data (must never change after first install)", needed_for: [install, configure]}
+CLOUDIFY_ZITADEL_SESSION_COOKIE_SECRET: {required: true, secret: true, why: "sign Zitadel's login session cookies", needed_for: [install, configure]}
+CLOUDIFY_ZITADEL_POSTGRES_PASSWORD: {required: true, secret: true, why: "create and open Zitadel's database", needed_for: [install, configure]}
+CLOUDIFY_ZITADEL_BOOTSTRAP_MACHINE: {default: "securevault-bootstrap"}
+CLOUDIFY_ZITADEL_BIND: {default: "127.0.0.1"}
+CLOUDIFY_ZITADEL_PORT: {default: "8080"}

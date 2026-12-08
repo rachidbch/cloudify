@@ -78,7 +78,7 @@ declare_pkg() {
     local pkg="$1"
     shift
     mkdir -p "$CLOUDIFY_DIR/pkg/$pkg"
-    printf '%s\n' "$@" > "$CLOUDIFY_DIR/pkg/$pkg/.remote-vars"
+    decl_write "$pkg" "$@"
 }
 
 # recipe_for <pkg> <dep...> - an install recipe whose only content is pkg_depends.
@@ -454,9 +454,21 @@ candidate_file() {
     [ ! -e "$CTX" ]
 }
 
+@test "a malformed declaration stops the context build, naming the file" {
+    rubric "secret markers are never silently dropped: a broken .remote-vars.yaml is an error"
+    declare_pkg foo PLAIN_NAME
+    reset_stores
+    local cand
+    cand=$(candidate_file foo)
+    printf 'PLAIN_NAME: {secrett: true}\n' > "$CLOUDIFY_DIR/pkg/foo/.remote-vars.yaml"
+    run cloudify_context_build install "$DEP" install "$cand" foo
+    [ "$status" -ne 0 ]
+    [[ "$output" == *".remote-vars.yaml"*"unknown field"* ]]
+}
+
 @test "an explicit secret declaration marker classifies a non-heuristic name" {
     declare_pkg foo PLAIN_NAME
-    printf 'secret PLAIN_NAME\n' >> "$CLOUDIFY_DIR/pkg/foo/.remote-vars"
+    decl_mark_secret foo PLAIN_NAME
     reset_stores
     set_deployment PLAIN_NAME "plain-looking-value"
     unset PLAIN_NAME
@@ -575,7 +587,7 @@ candidate_file() {
     subrubric "recipe default: cloudify supplies no value, so it records no label"
     reset_stores
     unset MATRIX_SECRET
-    printf 'MATRIX_SECRET=recipe-default\n' > "$CLOUDIFY_DIR/pkg/foo/.remote-vars"
+    decl_write foo 'MATRIX_SECRET=recipe-default'
     cloudify_context_build install "$DEP" install "$cand" foo > /dev/null
     [ -z "${MATRIX_SECRET:-}" ]
     ! grep -q '^value\.MATRIX_SECRET\.' "$CTX"
@@ -835,7 +847,7 @@ candidate_file() {
 @test "package instance: a secret-declared marker variable is refused as the instance key" {
     rubric "the instance key lands in paths and result lines - a secret value can never be it"
     declare_pkg foo "SECRET_SEL=eu-1"
-    printf 'secret SECRET_SEL\n' >> "$CLOUDIFY_DIR/pkg/foo/.remote-vars"
+    decl_mark_secret foo SECRET_SEL
     echo "SECRET_SEL" > "$CLOUDIFY_DIR/pkg/foo/.package-instance"
     reset_stores
     export SECRET_SEL=eu-west-3

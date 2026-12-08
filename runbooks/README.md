@@ -49,7 +49,7 @@ Application defaults live at `apps/<application>/<flavor>/defaults.yaml` under t
 The `application` source label covers both the application defaults file and the mapped input.
 The value is captured once, at emit time; no store is read twice.
 The private dispatch context may hold resolved plaintext for execution and is removed after the dispatch.
-Classification uses `secret NAME` markers in package `.remote-vars` and runbook `inputs:`, plus exact uppercase endings `_PASSWORD`, `_SECRET`, `_TOKEN`, `_KEY`, `_PWD` (Secret markers with suffixes, ADR-042).
+Classification uses `secret: true` in package `.remote-vars.yaml` and runbook `inputs:`, plus exact uppercase endings `_PASSWORD`, `_SECRET`, `_TOKEN`, `_KEY`, `_PWD` (Secret markers with suffixes, ADR-042).
 Either qualifying mapping side makes the input and its aliases secret; the sweep replaces substring guessing but does not remove the suffix safety net.
 Complete removal of name-based recognition is deferred to ROADMAP.md.
 The input-name API still returns bare names, without annotations.

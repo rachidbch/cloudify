@@ -108,7 +108,7 @@ _declare() {
     local pkg="$1"
     shift
     mkdir -p "$CLOUDIFY_DIR/pkg/$pkg"
-    printf '%s\n' "$@" > "$CLOUDIFY_DIR/pkg/$pkg/.remote-vars"
+    decl_write "$pkg" "$@"
 }
 
 # ---------------------------------------------------------------
@@ -1049,7 +1049,7 @@ EOF
 @test "secret-input-package: package-side marker protects a different child dispatch" {
     rubric "a secret package alias protects the same input in another step"
     _declare provider SERVER_SEED
-    printf 'secret SERVER_SEED\n' >> "$CLOUDIFY_DIR/pkg/provider/.remote-vars"
+    decl_mark_secret provider SERVER_SEED
     _declare consumer PLAIN
     local f="$CLOUDIFY_TMP/package-marked.md"
     _make_runbook "$f" <<'EOF'

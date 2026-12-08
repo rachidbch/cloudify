@@ -4,10 +4,9 @@
 # truth - keep the two in sync. AFFINE_DIR's default is dynamic
 # ($HOME/PROJECTS/affine), hence declared optional with no mirror text.
 # Secrets must not contain single quotes or control chars (payload landmine L1).
-AFFINE_PORT=8787
-AFFINE_RATE_LIMIT=100
-AFFINE_RATE_WINDOW_MS=60000
-AFFINE_DIR=
-AFFINE_DB=
-secret AFFINE_LINEAR_API_KEY
-AFFINE_LINEAR_API_KEY=
+AFFINE_PORT: {default: "8787"}
+AFFINE_RATE_LIMIT: {default: "100"}
+AFFINE_RATE_WINDOW_MS: {default: "60000"}
+AFFINE_DIR: {}
+AFFINE_DB: {}
+AFFINE_LINEAR_API_KEY: {secret: true, why: "let the affine server call the Linear API", needed_for: [install, configure]}

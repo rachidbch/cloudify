@@ -318,6 +318,26 @@ function cloudify_install_package {
     ${SKIPDONEMESSAGE:-false} || cloudify_print_done
 }
 
+# cloudify_ensure_yq - make sure mikefarah yq v4 is installed. Package
+# declarations (.remote-vars.yaml) are read with it on the controller AND on every
+# target host, because the host-side child re-enumerates them (Secret capture to
+# securevault, ADR-047). `cloudify init` calls this on every run, before its
+# once-per-machine cookie, so hosts set up before yq was needed get it too.
+# Silent and instant when yq v4 is already there.
+function cloudify_ensure_yq() {
+    case "$(yq --version 2>&1)" in
+        *mikefarah*" v4."*) return 0 ;;
+    esac
+    # The install path needs the tmp and log dirs; the router defines this.
+    declare -F cloudify_init_paths >/dev/null && cloudify_init_paths
+    msg "${GREEN}Installing mikefarah yq v4 (needed to read package declarations)${RESET}"
+    SKIPDONEMESSAGE=true cloudify_install_package yq
+    case "$(yq --version 2>&1)" in
+        *mikefarah*" v4."*) return 0 ;;
+    esac
+    die "Could not install mikefarah yq v4 (https://github.com/mikefarah/yq); package declarations cannot be read without it."
+}
+
 # Uninstall Default packages
 function cloudify_uninstall_default_packages {
     die "Uninstall package features not ready." 1

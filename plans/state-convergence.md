@@ -160,7 +160,7 @@ It replaces the 2026-11-25 convergence record for this slice, which contradicted
 **Fragile invariants touched** (docs/FRAGILE.md): one resolution per dispatch; 0600 context ownership and cleanup; caller-environment precedence; payload export names, order and bytes. The payload goldens must stay byte-identical through the whole slice, including the base64-reference golden.
 
 **Before code:**
-- [ ] Copy the test-selector persona from the laptop to cloudai (`~/.pi/agents/test-selector/`); without it every micro-step runs the whole unit suite.
+- [x] Copy the test-selector persona from the laptop to cloudai (`~/.pi/agents/test-selector/`); without it every micro-step runs the whole unit suite. Done 2026-12-07.
 - [ ] Live read check through securevault: the owner runs `sudo sv add CLOUDIFY/test/X` and grants it; one `secretspec get X` through a `ref` to that path must return the value.
 - [ ] Cross-project notes: ivps - its "secretspec is the only secret store" decision and inventory doc say Cloudify will write `@secretspec:KEY` references; Cloudify records `****` names instead. securevault - request a value-on-stdin option for `sv add`.
 

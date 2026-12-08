@@ -291,7 +291,7 @@ cloudify_vars_pkg_file() {
 }
 
 # cloudify_vars_app_file <application> <flavor> - the application defaults file
-# (REDESIGN "Defaults and desired inputs"). Keyed by application input name.
+# (PRD.md "Defaults and desired inputs"). Keyed by application input name.
 cloudify_vars_app_file() {
     echo "$(cloudify_vars_config_dir)/apps/$1/$2/defaults.yaml"
 }
@@ -352,58 +352,147 @@ cloudify_vars_global_write() {
 
 # --- package source ---
 
-# _cloudify_vars_decl_line <line> - one .remote-vars line as `name<TAB>kind<TAB>mirror`,
-# or nothing. Pure: no claim, no export, no store read. The three shapes are bare
-# NAME (required), NAME= (optional) and NAME=value (defaulted, the mirror text is
-# a display/kind marker, never a value). A `#` comment, a blank line and any other
-# shape print nothing. Name characters are `[A-Z_][A-Z0-9_]*` only.
-_cloudify_vars_decl_line() {
-    local line="${1:-}" name="" kind="" mirror=""
-    line="$(_cloudify_vars_trim "$line")"
-    [[ -z "$line" || "$line" == \#* ]] && return 0
-    if [[ "$line" =~ ^([A-Z_][A-Z0-9_]*)=(.*)$ ]]; then
-        name="${BASH_REMATCH[1]}"; mirror="${BASH_REMATCH[2]}"
-        if [[ -n "$mirror" ]]; then kind=defaulted; else kind=optional; fi
-    elif [[ "$line" =~ ^([A-Z_][A-Z0-9_]*)$ ]]; then
-        name="$line"; kind=required
-    else
-        return 0
-    fi
-    printf '%s\t%s\t%s\n' "$name" "$kind" "$mirror"
+# cloudify_vars_decl_file <pkg> - the path of a package's declaration file,
+# pkg/<pkg>/.remote-vars.yaml. Prints nothing (rc 0) when the package declares
+# nothing. A leftover flat .remote-vars (the retired one-line format) dies with
+# the conversion hint, never a silent skip: callers run it as
+# `decl=$(cloudify_vars_decl_file "$pkg") || exit 1`.
+function cloudify_vars_decl_file() {
+    local pkg="${1:-}" dir
+    [[ -n "$pkg" && -n "${CLOUDIFY_DIR:-}" ]] || return 0
+    dir="$CLOUDIFY_DIR/pkg/$pkg"
+    [[ -f "$dir/.remote-vars" ]] \
+        && die "vars: $dir/.remote-vars uses the retired flat format; convert it to .remote-vars.yaml (see README.md, \".remote-vars.yaml\")."
+    [[ -f "$dir/.remote-vars.yaml" ]] && printf '%s\n' "$dir/.remote-vars.yaml"
+    return 0
+}
+
+# _cloudify_vars_yq_check - mikefarah yq v4 must be on PATH to read package
+# declarations (Secret capture to securevault, ADR-047). The controller and every
+# target host need it: `cloudify init` installs it on hosts. Checked once per
+# shell, like ivps's dependency check.
+_cloudify_vars_yq_check() {
+    [[ -n "${_CLOUDIFY_VARS_YQ_OK:-}" ]] && return 0
+    case "$(yq --version 2>&1)" in
+        *mikefarah*" v4."*) _CLOUDIFY_VARS_YQ_OK=1; return 0 ;;
+    esac
+    die "Missing dependency: mikefarah yq v4 (https://github.com/mikefarah/yq), to read package declarations (.remote-vars.yaml). Install it: cloudify add yq"
+}
+
+# The yaml declaration schema, one program so every reader agrees. Input: the
+# file as JSON. Output: one record per entry, fields joined by \x1f:
+#   NAME, kind (required|defaulted|optional), mirror, secret (true|false),
+#   why, needed_for (comma-separated command words).
+# Entry fields: required (bool), default (text, a display mirror - never a
+# value), secret (bool), why (text), needed_for (list of install, configure,
+# uninstall, verify; secrets only; default install,configure). Anything else is
+# an error naming the field, never a silent skip.
+# shellcheck disable=SC2016 # a jq program: its \(...) and $names are jq's, never the shell's
+_CLOUDIFY_VARS_DECL_JQ='
+def fail($m): error("\($m)");
+(. // {})
+| if type != "object" then fail("the file must be a map of NAME: {fields}") else . end
+| to_entries[]
+| .key as $k
+| (.value // {}) as $v
+| if ($k | test("^[A-Z_][A-Z0-9_]*$") | not) then fail("invalid variable name \($k | tojson)") else . end
+| if ($v | type) != "object" then fail("\($k): fields must be a map") else . end
+| ([$v | keys[] | select(IN("required","default","secret","why","needed_for") | not)]) as $bad
+| if ($bad | length) > 0 then fail("\($k): unknown field(s) \($bad | join(", "))") else . end
+| if ($v | has("required")) and (($v.required | type) != "boolean") then fail("\($k): required must be true or false") else . end
+| if ($v | has("secret")) and (($v.secret | type) != "boolean") then fail("\($k): secret must be true or false") else . end
+| if ($v.required == true) and ($v | has("default")) then fail("\($k): required and default exclude each other") else . end
+| (($v.default // "") | tostring) as $mirror
+| if ($mirror | test("[\t\n\u001f]")) then fail("\($k): default must be one line") else . end
+| if ($v | has("needed_for")) and ($v.secret != true) then fail("\($k): needed_for applies to secrets only") else . end
+| ($v.needed_for // ["install","configure"]) as $ops
+| if ($ops | type) != "array" or ($ops | length) == 0 then fail("\($k): needed_for must be a non-empty list") else . end
+| ([$ops[] | select(IN("install","configure","uninstall","verify") | not)]) as $badop
+| if ($badop | length) > 0 then fail("\($k): needed_for accepts install, configure, uninstall, verify - not \($badop | map(tostring) | join(", "))") else . end
+| (($v.why // "") | tostring) as $why
+| if ($why | test("[\t\n\u001f]")) then fail("\($k): why must be one line") else . end
+| [$k,
+   (if $v.required == true then "required" elif $mirror != "" then "defaulted" else "optional" end),
+   $mirror,
+   (if $v.secret == true then "true" else "false" end),
+   $why,
+   ($ops | join(","))]
+| join("\u001f")'
+
+# _cloudify_vars_yaml_rows <file> - the schema records of one yaml declaration
+# file (see _CLOUDIFY_VARS_DECL_JQ). A malformed file dies naming the file and
+# the fault; it never prints a partial or empty list.
+_cloudify_vars_yaml_rows() {
+    local file="${1:-}" json rows err
+    _cloudify_vars_yq_check
+    json=$(yq -o=json '.' "$file" 2>&1) || die "vars: $file is not valid YAML: ${json%%$'\n'*}"
+    rows=$(printf '%s' "$json" | jq -r "$_CLOUDIFY_VARS_DECL_JQ" 2>&1) || {
+        err="${rows##*error (at <stdin>:*): }"
+        die "vars: $file: ${err%%$'\n'*}"
+    }
+    [[ -n "$rows" ]] && printf '%s\n' "$rows"
+    return 0
+}
+
+# _cloudify_vars_yaml_decl <file> - the yaml rows as `name<TAB>kind<TAB>mirror`,
+# the same three fields the flat shapes produce.
+_cloudify_vars_yaml_decl() {
+    local file="${1:-}" rows name kind mirror _rest
+    rows=$(_cloudify_vars_yaml_rows "$file") || exit 1
+    [[ -n "$rows" ]] || return 0
+    while IFS=$'\x1f' read -r name kind mirror _rest; do
+        printf '%s\t%s\t%s\n' "$name" "$kind" "$mirror"
+    done <<< "$rows"
+}
+
+# cloudify_vars_secret_decls <pkg> - the package's explicitly declared secrets,
+# declaration order, one `NAME\x1fkind\x1fwhy\x1fneeded_for` line each
+# (needed_for comma-separated, defaulted to install,configure).
+function cloudify_vars_secret_decls() {
+    local pkg="${1:-}" decl rows name kind mirror secret why ops
+    decl=$(cloudify_vars_decl_file "$pkg") || exit 1
+    [[ -n "$decl" ]] || return 0
+    rows=$(_cloudify_vars_yaml_rows "$decl") || exit 1
+    [[ -n "$rows" ]] || return 0
+    while IFS=$'\x1f' read -r name kind mirror secret why ops; do
+        [[ "$secret" == true ]] || continue
+        printf '%s\x1f%s\x1f%s\x1f%s\n' "$name" "$kind" "$why" "$ops"
+    done <<< "$rows"
+    return 0
 }
 
 # cloudify_vars_declared_names <pkg> - the declared names of a package's
-# .remote-vars, declaration order, one `name<TAB>kind<TAB>mirror` line each. The
-# ONE declaration enumerator: every consumer that needs names or kinds reads this,
-# and only cloudify_vars_pkg_read (below) claims and proves provenance.
+# declaration file, declaration order, one `name<TAB>kind<TAB>mirror` line each.
+# The ONE declaration enumerator: every consumer that needs names or kinds reads
+# this, and only cloudify_vars_pkg_read (below) claims and proves provenance.
 function cloudify_vars_declared_names() {
-    local pkg="${1:-}" decl line
-    [[ -n "$pkg" && -n "${CLOUDIFY_DIR:-}" ]] || return 0
-    decl="$CLOUDIFY_DIR/pkg/$pkg/.remote-vars"
-    [[ -f "$decl" ]] || return 0
-    while IFS= read -r line; do
-        _cloudify_vars_decl_line "$line"
-    done < "$decl"
+    local pkg="${1:-}" decl
+    decl=$(cloudify_vars_decl_file "$pkg") || exit 1
+    [[ -n "$decl" ]] || return 0
+    _cloudify_vars_yaml_decl "$decl"
 }
 
 # Explicit markers only; without a package, scan declaration files once for display.
 _cloudify_vars_secret_names() {
-    local pkg="${1:-}" decl line
+    local pkg="${1:-}" decl dir rows name _k _m secret _rest
     [[ -n "${CLOUDIFY_DIR:-}" ]] || return 0
     local -a declarations=()
     if [[ -n "$pkg" ]]; then
-        declarations=("$CLOUDIFY_DIR/pkg/$pkg/.remote-vars")
+        decl=$(cloudify_vars_decl_file "$pkg") || exit 1
+        declarations=("$decl")
     else
-        declarations=("$CLOUDIFY_DIR"/pkg/*/.remote-vars)
+        for dir in "$CLOUDIFY_DIR"/pkg/*/; do
+            decl=$(cloudify_vars_decl_file "$(basename "$dir")") || exit 1
+            declarations+=("$decl")
+        done
     fi
     for decl in "${declarations[@]}"; do
         [[ -f "$decl" ]] || continue
-        while IFS= read -r line || [[ -n "$line" ]]; do
-            line="${line%%#*}"
-            if [[ "$line" =~ ^[[:space:]]*secret[[:space:]]+([A-Z_][A-Z0-9_]*)[[:space:]]*$ ]]; then
-                printf '%s\n' "${BASH_REMATCH[1]}"
-            fi
-        done < "$decl"
+        rows=$(_cloudify_vars_yaml_rows "$decl") || exit 1
+        [[ -n "$rows" ]] || continue
+        while IFS=$'\x1f' read -r name _k _m secret _rest; do
+            [[ "$secret" == true ]] && printf '%s\n' "$name"
+        done <<< "$rows"
     done
     return 0
 }
@@ -483,7 +572,7 @@ _cloudify_vars_display_secret_names() {
 }
 
 # cloudify_vars_pkg_read <pkg> [yaml-file]
-# Declared names come from pkg/<pkg>/.remote-vars (values from caller env);
+# Declared names come from pkg/<pkg>/.remote-vars.yaml (values from caller env);
 # values come from the per-package yaml. Declared names are recorded for the
 # walker's deferred warn (L12) via _CLOUDIFY_VARS_DECLARED. This is the only
 # declaration reader that claims a name or records provenance.
@@ -493,9 +582,13 @@ cloudify_vars_pkg_read() {
     local print=""
     [[ -z "${_CLOUDIFY_VARS_LEDGER:-}" ]] && print=1
 
-    local decl="$CLOUDIFY_DIR/pkg/${pkg}/.remote-vars"
-    if [[ -f "$decl" ]]; then
-        local name kind
+    local decl
+    decl=$(cloudify_vars_decl_file "$pkg") || exit 1
+    if [[ -n "$decl" ]]; then
+        local name kind declared
+        # Read first: a malformed declaration must stop here, which a process
+        # substitution would swallow.
+        declared=$(cloudify_vars_declared_names "$pkg") || exit 1
         while IFS=$'\t' read -r name kind _; do
             [[ -n "$name" ]] || continue
             if [[ -n "${_CLOUDIFY_VARS_DECLARED:-}" ]]; then
@@ -512,7 +605,7 @@ cloudify_vars_pkg_read() {
                 # is recording.
                 _cloudify_vars_sources_record "$name" environment "" "${!name:-}"
             fi
-        done < <(cloudify_vars_declared_names "$pkg")
+        done <<< "$declared"
     fi
 
     _cloudify_load_yaml_vars "${2:-$(cloudify_vars_pkg_file "$pkg")}" no-clobber "$print" package
@@ -827,7 +920,9 @@ cloudify_vars_declared() {
     [[ "${3:-}" == "1" || "${3:-}" == "--reveal" ]] && reveal=1
     [[ -n "$pkg" ]] || die "Usage: cloudify vars declared <pkg> [--sources]"
     [[ -d "$CLOUDIFY_DIR/pkg/$pkg" ]] || die "Unknown package '$pkg'."
-    if [[ ! -f "$CLOUDIFY_DIR/pkg/$pkg/.remote-vars" ]]; then echo "(no declared vars)"; return 0; fi
+    local decl
+    decl=$(cloudify_vars_decl_file "$pkg") || exit 1
+    if [[ -z "$decl" ]]; then echo "(no declared vars)"; return 0; fi
     markers=$(_cloudify_vars_display_secret_names "$pkg") || die "vars: cannot classify secret names."
     while IFS=$'\t' read -r name kind mirror; do
         [[ -n "$name" ]] || continue

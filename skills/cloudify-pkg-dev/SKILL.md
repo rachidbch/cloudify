@@ -35,7 +35,7 @@ description: Use when writing, upgrading or modifying cloudify packages. For usi
 `pkg/<name>/`:
 - `init.sh` required (legacy), or `install.sh` + `configure.sh` (split, ADR-008).
 - `.version` required: the package's declared version, one line (e.g. `1.0.0`); bump it when the package meaningfully changes. Framework reads it for the package's `result v1:` line and the inventory; missing/empty/off-charset records the attempt failed. Never probed from the machine - packages are opaque, devs trusted.
-- optional `uninstall.sh`, `verify.sh` (`pkg_verify()`), `@default` (empty tag), `#<os>` (platform filter), `.remote-vars`, `README.md`.
+- optional `uninstall.sh`, `verify.sh` (`pkg_verify()`), `@default` (empty tag), `#<os>` (platform filter), `.remote-vars.yaml`, `README.md`.
 
 Lifecycle: install provisions (create-if-absent, never mutates existing config), configure configures (run phase, converges), uninstall tears down.
 No `uninstall.sh` = clear error, nothing changed, non-zero. Dependencies are never removed.
@@ -69,7 +69,7 @@ Recipes run with errexit suspended (sourced inside `if ! ( ... )`): bare failure
 
 ## Vars
 
-`.remote-vars` is a declaration mirror, one var per line: `NAME` required, `NAME=default` defaulted (mirror the recipe's `${NAME:-default}`), `NAME=` optional.
+`.remote-vars.yaml` is a declaration mirror, one var per line: `NAME: {required: true}`, `NAME: {default: "x"}` (mirror the recipe's `${NAME:-default}`), `NAME: {}` optional; secrets add `secret: true, why: "...", needed_for: [install, configure]` (README "`.remote-vars.yaml`").
 It never supplies a value; the recipe default stays runtime truth; keep the two in sync.
 `cloudify vars declared <pkg>` prints the kinds (`--sources` adds the source).
 Precedence: recipe default < global < package < deployment < caller env.

@@ -166,7 +166,7 @@ function _cloudify_dispatch_vars() {
     while IFS=$'\t' read -r name pkg kind; do
         [[ -n "$name" ]] || continue
         [[ "${kind:-required}" == required ]] || continue
-        [[ -n "${!name:-}" ]] || log_warn "Var $name (declared in pkg $pkg .remote-vars) is unset in caller env - not forwarded."
+        [[ -n "${!name:-}" ]] || log_warn "Var $name (declared in pkg $pkg .remote-vars.yaml) is unset in caller env - not forwarded."
     done < "$cand_file"
     rm -f "$cand_file"
     return 0

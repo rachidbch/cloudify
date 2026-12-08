@@ -52,8 +52,8 @@ _collect() {
     mkdir -p "$CLOUDIFY_DIR/pkg/parent" "$CLOUDIFY_DIR/pkg/dep" "$CLOUDIFY_CREDENTIALS_DIR/pkgs"
     echo 'pkg_depends dep' > "$CLOUDIFY_DIR/pkg/parent/init.sh"
     echo '# dep' > "$CLOUDIFY_DIR/pkg/dep/init.sh"
-    printf 'SHARED_VAR\n' > "$CLOUDIFY_DIR/pkg/parent/.remote-vars"
-    printf 'SHARED_VAR\n' > "$CLOUDIFY_DIR/pkg/dep/.remote-vars"
+    decl_write parent 'SHARED_VAR'
+    decl_write dep 'SHARED_VAR'
     printf 'SHARED_VAR: parent-value\n' > "$CLOUDIFY_CREDENTIALS_DIR/pkgs/parent.yaml"
     printf 'SHARED_VAR: dep-value\n' > "$CLOUDIFY_CREDENTIALS_DIR/pkgs/dep.yaml"
     cat > "$CLOUDIFY_DIR/pkg/dep/verify.sh" <<'V'

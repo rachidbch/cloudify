@@ -44,7 +44,7 @@ state under `~/.octop/` (SQLite control plane, workspaces, secrets).
   `~/.octop` (data). `--clear-data` removes `~/.octop` entirely - a wiped
   admin is a dead admin, the next install re-inits.
 
-## Knobs (see `.remote-vars`)
+## Knobs (see `.remote-vars.yaml`)
 
 - `OCTOP_VERSION` (1.0.2b6) - pinned PyPI version the installer deploys.
 - `OCTOP_PORT` (8088) - listen port.

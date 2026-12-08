@@ -22,7 +22,7 @@ install fetches, hard-resets to `origin/<PI_POCKET_REF>` and runs `npm ci`.
 
 ## Configuration
 
-Declared names (`.remote-vars`), all with recipe defaults: `PI_POCKET_PORT`
+Declared names (`.remote-vars.yaml`), all with recipe defaults: `PI_POCKET_PORT`
 (8787), `PI_POCKET_ACCESS` (lan), `PI_POCKET_DIR` (/opt/pi-pocket),
 `PI_POCKET_DATA` (/var/lib/pi-pocket), `PI_POCKET_SERVICE` (pi-pocket). Also
 read, undeclared because they have no safe default: `PI_POCKET_REPO` (required),

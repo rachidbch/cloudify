@@ -275,7 +275,7 @@ EOF
 @test "execute: the snapshot adds declared names and keeps every deployment key" {
     rubric "resolver view built once per run: adds the package name, corrects the env name, drops no deployment line"
     mkdir -p "$CLOUDIFY_DIR/pkg/demo"
-    printf 'PKG_ONLY\nENV_WINS\n' > "$CLOUDIFY_DIR/pkg/demo/.remote-vars"
+    decl_write demo 'PKG_ONLY' 'ENV_WINS'
     cloudify_vars_pkg_write demo PKG_ONLY from-package
     export CLOUDIFY_APPLICATION=execapp CLOUDIFY_FLAVOR=default CLOUDIFY_DEPLOYMENT_NAME=exec-add
     _cloudify_vars_file_set "$(_cloudify_deployment_config)" DEP_KEY kept

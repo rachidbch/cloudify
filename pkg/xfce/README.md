@@ -30,7 +30,7 @@ Lifecycle: install provisions, configure re-asserts config, uninstall tears down
 ## Configuration
 
 Secrets/deployment values arrive via caller env or
-`~/.config/cloudify/pkgs/xfce.yaml`. Declared names (`.remote-vars`):
+`~/.config/cloudify/pkgs/xfce.yaml`. Declared names (`.remote-vars.yaml`):
 `CLOUDIFY_XFCE_USER=gui`, `CLOUDIFY_XFCE_USER_PASSWORD=` (optional),
 `CLOUDIFY_XFCE_SESSION=startxfce4`, `CLOUDIFY_XFCE_RDP_PORT=3389`,
 `CLOUDIFY_XFCE_INSTALL_CHROME=true`, `CLOUDIFY_XFCE_UNINSTALL_USER=` (optional).

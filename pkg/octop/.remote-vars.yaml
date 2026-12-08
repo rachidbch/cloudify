@@ -5,8 +5,8 @@
 # (~/.octop), hence declared optional with no mirror text.
 # No credential names: first boot runs the dashboard setup wizard with a
 # one-time password the recipe prints - admin creds never transit cloudify.
-OCTOP_VERSION=1.0.1
-OCTOP_PORT=8088
-OCTOP_BIND_HOST=127.0.0.1
-OCTOP_LOG_LEVEL=info
-OCTOP_HOME=
+OCTOP_VERSION: {default: "1.0.1"}
+OCTOP_PORT: {default: "8088"}
+OCTOP_BIND_HOST: {default: "127.0.0.1"}
+OCTOP_LOG_LEVEL: {default: "info"}
+OCTOP_HOME: {}

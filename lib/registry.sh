@@ -217,7 +217,7 @@ function cloudify_registry_delete_deployment() {
 # `var.<NAME>` holds the RAW value from the first providing source
 # (env > deployment store > package store > global store) at write time, so a
 # stored `@backend:...` reference stays a reference (I7-4). Names come from
-# pkg/<pkg>/.remote-vars; a name no source provides is skipped. A value that
+# pkg/<pkg>/.remote-vars.yaml; a name no source provides is skipped. A value that
 # cannot live on one line is stored as `@base64:` (the var-store encoding).
 # `version` has no source yet and stays empty.
 #

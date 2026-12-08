@@ -578,6 +578,9 @@ function main() {
             export CLOUDIFY_FORCE=true
             ;;
         init)
+            # yq reads package declarations on every host (ADR-047); checked on
+            # every init, before the once-per-machine cookie.
+            cloudify_ensure_yq
             if [[ -f "$CLOUDIFY_INIT_COOKIE" ]]; then
                 break
             fi

@@ -39,7 +39,7 @@ project dir). `cloudify install` sources install then configure.
 
 Secrets and deployment values arrive via the caller environment or
 `~/.config/cloudify/pkgs/guacamole.yaml` (never in the repo). Names forwarded
-remotely (`.remote-vars`): `CLOUDIFY_GUACAMOLE_DB_PASSWORD`,
+remotely (`.remote-vars.yaml`): `CLOUDIFY_GUACAMOLE_DB_PASSWORD`,
 `CLOUDIFY_GUACAMOLE_ADMIN_PASSWORD`, `CLOUDIFY_GUACAMOLE_RDP_PASSWORD`,
 `CLOUDIFY_GUACAMOLE_RDP_HOST`, `CLOUDIFY_GUACAMOLE_ADMIN_USER`.
 
@@ -103,4 +103,4 @@ tracked in the SOP acceptance gate.
   with the new password.
 - `--on` remote hosts run code from GitHub master: push before testing.
 - A non-default `CLOUDIFY_GUACAMOLE_DIR` must come from per-pkg yaml or
-  deployment vars to reach a remote host (not a `.remote-vars` name).
+  deployment vars to reach a remote host (not a `.remote-vars.yaml` name).

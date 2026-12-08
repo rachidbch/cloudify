@@ -171,20 +171,20 @@ EOF
 
 @test "pkg read declares names from .remote-vars and takes values from caller env" {
     mkdir -p "$CLOUDIFY_DIR/pkg/mypkg"
-    printf 'DECLARED_VAR\n' > "$CLOUDIFY_DIR/pkg/mypkg/.remote-vars"
+    decl_write mypkg 'DECLARED_VAR'
     export DECLARED_VAR=fromenv
     cloudify_vars_pkg_read mypkg > /dev/null
     [ "$DECLARED_VAR" = "fromenv" ]
 }
 
 @test "declared names: one enumerator pins the three shapes, the trim and the order" {
-    rubric "cloudify_vars_declared_names is the single .remote-vars parser"
+    rubric "cloudify_vars_declared_names is the single .remote-vars.yaml parser"
     mkdir -p "$CLOUDIFY_DIR/pkg/demo"
     {
-        printf '# a comment\n\nREQUIRED_ONE\nOPTIONAL_ONE=\nDEFAULTED_ONE=mirror-value\n'
-        printf 'DEFAULTED_EQUALS=a=b\nlowercase_ignored\nNOT A NAME\n'
-        printf '  REQUIRED_TWO  \n'
-    } > "$CLOUDIFY_DIR/pkg/demo/.remote-vars"
+        printf '# a comment\n\nREQUIRED_ONE: {required: true}\nOPTIONAL_ONE: {}\nDEFAULTED_ONE: {default: mirror-value}\n'
+        printf 'DEFAULTED_EQUALS: {default: "a=b"}  # trailing comment\n'
+        printf 'REQUIRED_TWO:   {required: true}   \n'
+    } > "$CLOUDIFY_DIR/pkg/demo/.remote-vars.yaml"
     run cloudify_vars_declared_names demo
     [ "$status" -eq 0 ]
     [ "$(printf '%s\n' "${lines[@]}" | cut -f1)" = "$(printf '%s\n' REQUIRED_ONE OPTIONAL_ONE DEFAULTED_ONE DEFAULTED_EQUALS REQUIRED_TWO)" ]
@@ -205,10 +205,117 @@ EOF
     rubric "_cloudify_context_emit_declared reads the one enumerator"
     source lib/context.sh
     mkdir -p "$CLOUDIFY_DIR/pkg/demo"
-    printf 'ALPHA\nBETA=\nGAMMA=x\n' > "$CLOUDIFY_DIR/pkg/demo/.remote-vars"
+    decl_write demo 'ALPHA' 'BETA=' 'GAMMA=x'
     run _cloudify_context_emit_declared demo
     [ "$status" -eq 0 ]
     [ "$output" = "$(printf 'ALPHA\tdemo\trequired\nBETA\tdemo\toptional\nGAMMA\tdemo\tdefaulted')" ]
+}
+
+@test "declared names: a yaml-declared name is declared, with its kind and mirror" {
+    rubric ".remote-vars.yaml enumerates identically to the flat shapes"
+    mkdir -p "$CLOUDIFY_DIR/pkg/demo"
+    cat > "$CLOUDIFY_DIR/pkg/demo/.remote-vars.yaml" <<'EOF'
+REQUIRED_ONE: {required: true}
+OPTIONAL_ONE: {}
+DEFAULTED_ONE: {default: mirror-value}
+DEFAULTED_EQUALS: {default: "a=b"}
+API_TOKEN: {secret: true, needed_for: [install], why: "talks to the API"}
+EOF
+    run cloudify_vars_declared_names demo
+    [ "$status" -eq 0 ]
+    [ "$(printf '%s\n' "${lines[@]}" | cut -f1)" = "$(printf '%s\n' REQUIRED_ONE OPTIONAL_ONE DEFAULTED_ONE DEFAULTED_EQUALS API_TOKEN)" ]
+    [ "$(printf '%s\n' "${lines[@]}" | cut -f2)" = "$(printf '%s\n' required optional defaulted defaulted optional)" ]
+    [ "$(printf '%s\n' "${lines[@]}" | cut -f3 | sed -n 4p)" = "a=b" ]
+
+    run _cloudify_vars_secret_names demo
+    [ "$status" -eq 0 ]
+    [ "$output" = "API_TOKEN" ]
+}
+
+@test "declared names: a leftover flat .remote-vars fails loudly with the conversion hint" {
+    rubric "the retired one-line format is an error, never silently read or skipped"
+    mkdir -p "$CLOUDIFY_DIR/pkg/demo"
+    printf 'FLAT_ONLY\n' > "$CLOUDIFY_DIR/pkg/demo/.remote-vars"
+    run cloudify_vars_declared_names demo
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"convert it to .remote-vars.yaml"* ]]
+    printf 'YAML_ONLY: {}\n' > "$CLOUDIFY_DIR/pkg/demo/.remote-vars.yaml"
+    run cloudify_vars_declared_names demo
+    [ "$status" -ne 0 ]
+    run _cloudify_vars_secret_names demo
+    [ "$status" -ne 0 ]
+}
+
+@test "declared names: the fixture helper writes what a hand-written declaration says" {
+    rubric "tests keep the one-line fixture shapes; decl_write yields the same three fields and the same secret markers"
+    mkdir -p "$CLOUDIFY_DIR/pkg/flat" "$CLOUDIFY_DIR/pkg/yml"
+    decl_write flat 'secret DB_PASSWORD' 'DB_PASSWORD' 'PORT=8080' 'OPT_ONE=' 'secret API_KEY' 'API_KEY='
+    cat > "$CLOUDIFY_DIR/pkg/yml/.remote-vars.yaml" <<'EOF'
+DB_PASSWORD: {required: true, secret: true, why: "open the database"}
+PORT: {default: 8080}
+OPT_ONE: {}
+API_KEY: {secret: true, why: "call the API"}
+EOF
+    [ "$(cloudify_vars_declared_names flat)" = "$(cloudify_vars_declared_names yml)" ]
+    [ "$(_cloudify_vars_secret_names flat)" = "$(_cloudify_vars_secret_names yml)" ]
+}
+
+@test "declared secrets: why and needed_for are read; needed_for defaults to install and configure" {
+    rubric "secret declarations carry the reason and the commands that need them (ADR-047)"
+    mkdir -p "$CLOUDIFY_DIR/pkg/demo"
+    cat > "$CLOUDIFY_DIR/pkg/demo/.remote-vars.yaml" <<'EOF'
+PLAIN: {default: x}
+ADMIN_PASSWORD: {required: true, secret: true, why: "log in as admin", needed_for: [install, configure, verify]}
+API_KEY: {secret: true}
+EOF
+    run cloudify_vars_secret_decls demo
+    [ "$status" -eq 0 ]
+    [ "${#lines[@]}" -eq 2 ]
+    [ "${lines[0]}" = "$(printf 'ADMIN_PASSWORD\x1frequired\x1flog in as admin\x1finstall,configure,verify')" ]
+    [ "${lines[1]}" = "$(printf 'API_KEY\x1foptional\x1f\x1finstall,configure')" ]
+}
+
+@test "declared names: a malformed yaml declaration fails loudly, naming the file and the fault" {
+    rubric "an invalid name, an unknown field, a bad command word or broken yaml is an error, never a silent skip"
+    mkdir -p "$CLOUDIFY_DIR/pkg/bad"
+    local f="$CLOUDIFY_DIR/pkg/bad/.remote-vars.yaml" case
+    for case in 'lowercase: {}|invalid variable name' \
+                'X: {needed-for: [install]}|unknown field' \
+                'X: {secret: true, needed_for: [teardown]}|not teardown' \
+                'X: {required: true, default: a}|exclude each other' \
+                'X: {needed_for: [install]}|secrets only' \
+                'X: [unclosed|not valid YAML'; do
+        printf '%s\n' "${case%%|*}" > "$f"
+        run cloudify_vars_declared_names bad
+        [ "$status" -ne 0 ]
+        [[ "$output" == *".remote-vars.yaml"* ]]
+        [[ "$output" == *"${case#*|}"* ]]
+    done
+}
+
+@test "declared names: a yaml declaration needs mikefarah yq v4 and says so" {
+    rubric "the yq dependency is checked, never assumed (hosts get it from cloudify init)"
+    mkdir -p "$CLOUDIFY_DIR/pkg/demo" "$BATS_TEST_TMPDIR/fakebin"
+    printf 'A: {}\n' > "$CLOUDIFY_DIR/pkg/demo/.remote-vars.yaml"
+    printf '#!/usr/bin/env bash\necho "yq 3.4.1"\n' > "$BATS_TEST_TMPDIR/fakebin/yq"
+    chmod +x "$BATS_TEST_TMPDIR/fakebin/yq"
+    unset _CLOUDIFY_VARS_YQ_OK
+    PATH="$BATS_TEST_TMPDIR/fakebin:$PATH" run cloudify_vars_declared_names demo
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"mikefarah yq v4"* ]]
+}
+
+@test "shipped packages: every .remote-vars.yaml in pkg/ is a valid declaration" {
+    rubric "a broken shipped declaration is caught here, before a host reads it"
+    local real="$BATS_TEST_DIRNAME/../../pkg" f pkg n=0
+    for f in "$real"/*/.remote-vars.yaml; do
+        [[ -f "$f" ]] || continue
+        pkg=$(basename "$(dirname "$f")")
+        CLOUDIFY_DIR="$BATS_TEST_DIRNAME/../.." run cloudify_vars_declared_names "$pkg"
+        [ "$status" -eq 0 ] || { echo "$f: $output"; false; }
+        n=$((n + 1))
+    done
+    [ "$n" -gt 0 ]
 }
 
 # --- deployment source ---
@@ -319,7 +426,7 @@ EOF
 
 make_walker_fixture() {
     mkdir -p "$CLOUDIFY_DIR/pkg/walk"
-    printf 'WALK_VAR\n' > "$CLOUDIFY_DIR/pkg/walk/.remote-vars"
+    decl_write walk 'WALK_VAR'
 }
 
 @test "walker: caller env beats deployment, package and global" {

@@ -54,11 +54,7 @@ _collect() {
 
 @test "declaration: bare NAME is required, NAME=value defaulted, NAME= optional" {
     mkdir -p "$CLOUDIFY_DIR/pkg/kinds"
-    cat > "$CLOUDIFY_DIR/pkg/kinds/.remote-vars" <<'EOF'
-REQ_VAR
-DEF_VAR=fallback
-OPT_VAR=
-EOF
+    decl_write kinds 'REQ_VAR' 'DEF_VAR=fallback' 'OPT_VAR='
     printf 'REQ_VAR: g\nDEF_VAR: g\nOPT_VAR: g\n' > "$CLOUDIFY_CREDENTIALS_DIR/remote-vars.yaml"
     unset REQ_VAR DEF_VAR OPT_VAR
     _collect install kinds > /dev/null 2>&1
@@ -69,7 +65,7 @@ EOF
 
 @test "declaration: default value is never exported as a value source (L1b2)" {
     mkdir -p "$CLOUDIFY_DIR/pkg/kinds"
-    printf 'DEF_ONLY=mirror-default\n' > "$CLOUDIFY_DIR/pkg/kinds/.remote-vars"
+    decl_write kinds 'DEF_ONLY=mirror-default'
     unset DEF_ONLY
     _collect install kinds > /dev/null 2>&1
     [ -z "${DEF_ONLY:-}" ]
@@ -77,7 +73,7 @@ EOF
 
 @test "declaration: warn fires only for a required name with no value (R1b-4)" {
     mkdir -p "$CLOUDIFY_DIR/pkg/kinds"
-    printf 'REQ_VAR\nDEF_VAR=mirror\nOPT_VAR=\n' > "$CLOUDIFY_DIR/pkg/kinds/.remote-vars"
+    decl_write kinds 'REQ_VAR' 'DEF_VAR=mirror' 'OPT_VAR='
     unset REQ_VAR DEF_VAR OPT_VAR
     _collect install kinds > /dev/null 2> "$CLOUDIFY_TMP/err"
     grep -q "REQ_VAR" "$CLOUDIFY_TMP/err"
@@ -87,7 +83,7 @@ EOF
 
 @test "declaration: tabs and CRLF are tolerated (R1b-5)" {
     mkdir -p "$CLOUDIFY_DIR/pkg/kinds"
-    printf 'TAB_VAR\t\r\n' > "$CLOUDIFY_DIR/pkg/kinds/.remote-vars"
+    printf 'TAB_VAR: {required: true}\t\r\n' > "$CLOUDIFY_DIR/pkg/kinds/.remote-vars.yaml"
     printf 'TAB_VAR: g\n' > "$CLOUDIFY_CREDENTIALS_DIR/remote-vars.yaml"
     unset TAB_VAR
     _collect install kinds > /dev/null 2>&1
@@ -188,12 +184,7 @@ EOF
 
 @test "declared: three kinds, sources, masking" {
     mkdir -p "$CLOUDIFY_DIR/pkg/decl"
-    cat > "$CLOUDIFY_DIR/pkg/decl/.remote-vars" <<'EOF'
-REQ
-DEF=fallback
-OPT=
-API_TOKEN=secret-default
-EOF
+    decl_write decl 'REQ' 'DEF=fallback' 'OPT=' 'API_TOKEN=secret-default'
     printf 'DEF: fromglobal\n' > "$CLOUDIFY_CREDENTIALS_DIR/remote-vars.yaml"
     export REQ=fromenv
     run cloudify_vars_declared decl
@@ -259,7 +250,7 @@ run_router() {
 
 @test "router: vars declared end to end" {
     mkdir -p "$CLOUDIFY_DIR/pkg/decl"
-    printf 'REQ\nDEF=fb\nOPT=\n' > "$CLOUDIFY_DIR/pkg/decl/.remote-vars"
+    decl_write decl 'REQ' 'DEF=fb' 'OPT='
     run_router vars declared decl
     [ "$status" -eq 0 ]
     echo "$output" | grep -qx "REQ"
@@ -308,7 +299,7 @@ run_router() {
 
 @test "router: vars declared --reveal shows a masked default" {
     mkdir -p "$CLOUDIFY_DIR/pkg/decl"
-    printf 'API_TOKEN=secret-default\n' > "$CLOUDIFY_DIR/pkg/decl/.remote-vars"
+    decl_write decl 'API_TOKEN=secret-default'
     run_router vars declared decl
     echo "$output" | grep -qxF "API_TOKEN=***"
     run_router vars declared decl --reveal
@@ -351,7 +342,7 @@ run_router() {
 @test "secret-markers: declared display masks explicit exceptions and keeps declaration kinds" {
     rubric "an explicit marker protects a name with no recognized suffix"
     mkdir -p "$CLOUDIFY_DIR/pkg/marked"
-    printf 'secret LICENSE\nLICENSE=private-mirror\nSECRET_LABEL=public-label\nOPTIONAL=\n' > "$CLOUDIFY_DIR/pkg/marked/.remote-vars"
+    decl_write marked 'secret LICENSE' 'LICENSE=private-mirror' 'SECRET_LABEL=public-label' 'OPTIONAL='
     run cloudify_vars_declared marked
     [ "$status" -eq 0 ]
     [[ "$output" == *'secret LICENSE'* ]]
@@ -371,7 +362,7 @@ run_router() {
 @test "secret-scoped: show and list mask marked non-suffix names across stores" {
     rubric "changing display scope cannot expose an explicitly marked secret"
     mkdir -p "$CLOUDIFY_DIR/pkg/marked"
-    printf 'secret LICENSE\nLICENSE=\nSECRET_LABEL=\n' > "$CLOUDIFY_DIR/pkg/marked/.remote-vars"
+    decl_write marked 'secret LICENSE' 'LICENSE=' 'SECRET_LABEL='
     run_router vars set LICENSE private-value --global
     [ "$status" -eq 0 ]
     run_router vars set SECRET_LABEL public-label --global

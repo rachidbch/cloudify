@@ -21,7 +21,7 @@ Stack:
   interfaces — gate access at the network boundary (Tailscale Service /
   `tailscale serve`), same posture as piface.
 
-## Knobs (declared in `.remote-vars`; the server reads exactly these env names)
+## Knobs (declared in `.remote-vars.yaml`; the server reads exactly these env names)
 
 - `AFFINE_PORT` (default 8787) — listen port, baked into the systemd user unit.
 - `AFFINE_RATE_LIMIT` (default 100) / `AFFINE_RATE_WINDOW_MS` (default 60000) — rate limiting.

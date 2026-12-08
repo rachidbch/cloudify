@@ -44,7 +44,7 @@ declare_pkg() {
     local pkg="$1"
     shift
     mkdir -p "$CLOUDIFY_DIR/pkg/$pkg"
-    printf '%s\n' "$@" > "$CLOUDIFY_DIR/pkg/$pkg/.remote-vars"
+    decl_write "$pkg" "$@"
 }
 
 set_deployment() { _cloudify_vars_file_set "$(_cloudify_deployment_config)" "$1" "$2"; }

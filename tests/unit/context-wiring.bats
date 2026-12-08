@@ -88,7 +88,7 @@ declare_pkg() {
     local pkg="$1"
     shift
     mkdir -p "$CLOUDIFY_DIR/pkg/$pkg"
-    printf '%s\n' "$@" > "$CLOUDIFY_DIR/pkg/$pkg/.remote-vars"
+    decl_write "$pkg" "$@"
 }
 
 set_deployment() { _cloudify_vars_file_set "$(_cloudify_deployment_config)" "$1" "$2"; }
@@ -361,7 +361,7 @@ EOF
     rubric "debug output carries no rendered payload and no secret value"
     local pkg="dbgtest"
     mkdir -p "$CLOUDIFY_DIR/pkg/$pkg"
-    printf 'FIX_DBG_TOKEN\nFIX_DBG_PLAIN\n' > "$CLOUDIFY_DIR/pkg/$pkg/.remote-vars"
+    decl_write "$pkg" 'FIX_DBG_TOKEN' 'FIX_DBG_PLAIN'
     _cloudify_vars_file_set "$(_cloudify_deployment_config)" FIX_DBG_TOKEN "fixture-dbg-secret"
     _cloudify_vars_file_set "$(_cloudify_deployment_config)" FIX_DBG_PLAIN "fixture-dbg-plain"
     export CLOUDIFY_DEPLOYMENT="$DEP"

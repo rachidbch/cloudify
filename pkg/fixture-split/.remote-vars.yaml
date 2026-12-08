@@ -1,0 +1,2 @@
+# Test fixture for the install/configure split (ADR-008).
+K3S_TOKEN: {required: true, secret: true, why: "exercise a required secret in the configure phase", needed_for: [install, configure]}

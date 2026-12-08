@@ -49,7 +49,7 @@ setup() {
     _fake_ivps
 
     mkdir -p "$CLOUDIFY_DIR/pkg/nginx"
-    printf 'PORT=\nASET=\n' > "$CLOUDIFY_DIR/pkg/nginx/.remote-vars"
+    decl_write nginx 'PORT=' 'ASET='
 
     export CLOUDIFY_CONTEXT_FILE="$CLOUDIFY_TMP/ctx"
     export CLOUDIFY_CONTEXT_TARGET=$'web1\t\tlocalhost'

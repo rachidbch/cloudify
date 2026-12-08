@@ -1,0 +1,8 @@
+# pkg/guacamole - remote var NAMES (ADR-007): value lives in the caller env or
+# ~/.config/cloudify/pkgs/guacamole.yaml, never in the repo.
+# Secrets must not contain single quotes or control chars (payload landmine L1).
+CLOUDIFY_GUACAMOLE_DB_PASSWORD: {required: true, secret: true, why: "create and open the Guacamole database", needed_for: [install, configure]}
+CLOUDIFY_GUACAMOLE_ADMIN_PASSWORD: {required: true, secret: true, why: "set and check the Guacamole web admin login", needed_for: [install, configure, verify]}
+CLOUDIFY_GUACAMOLE_RDP_PASSWORD: {required: true, secret: true, why: "store the RDP login Guacamole uses to reach the desktop", needed_for: [install, configure]}
+CLOUDIFY_GUACAMOLE_RDP_HOST: {required: true}
+CLOUDIFY_GUACAMOLE_ADMIN_USER: {default: "guacadmin"}

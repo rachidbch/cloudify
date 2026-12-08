@@ -161,7 +161,7 @@ function _cloudify_runbook_source_label() {
 }
 
 # _cloudify_runbook_declared_names <pkg> - declared names from
-# pkg/<pkg>/.remote-vars, declaration order, one per line. The shapes live in the
+# pkg/<pkg>/.remote-vars.yaml, declaration order, one per line. The shapes live in the
 # one enumerator (lib/vars.sh:cloudify_vars_declared_names).
 function _cloudify_runbook_declared_names() {
     local pkg="${1:-}" name kind
@@ -1058,8 +1058,8 @@ function cloudify_runbook_bind_targets() {
 }
 
 # cloudify_runbook_preflight <path> [--target name=addr]... [--phase <phase>]...
-# Resolve every target, then check that each required name (a bare NAME line in
-# pkg/<pkg>/.remote-vars) of every package step in the SELECTED phases resolves
+# Resolve every target, then check that each required name (`required: true` in
+# pkg/<pkg>/.remote-vars.yaml) of every package step in the SELECTED phases resolves
 # through the var ladder. A recipe-default source means unresolved. Dies listing
 # every missing "pkg: NAME". Only selected phases are inspected, so a
 # teardown-only value cannot block an install run.
@@ -1102,7 +1102,7 @@ function cloudify_runbook_preflight() {
 
     local -a missing=()
     local seen_missing=""
-    local line type rest pkg name kind src
+    local line type rest pkg name kind src decl
     while IFS= read -r line; do
         [[ -n "$line" ]] || continue
         type="${line%%$'\t'*}"
@@ -1112,9 +1112,10 @@ function cloudify_runbook_preflight() {
         rest="${rest#*$'\t'}"      # drop target -> pkg\tbody
         pkg="${rest%%$'\t'*}"
         [[ -n "$pkg" ]] || continue
-        [[ -f "$CLOUDIFY_DIR/pkg/$pkg/.remote-vars" ]] || continue
+        decl=$(cloudify_vars_decl_file "$pkg") || exit 1
+        [[ -n "$decl" ]] || continue
         while IFS=$'\t' read -r name kind _; do
-            [[ "$kind" == "required" ]] || continue # NAME=/NAME=value are not required
+            [[ "$kind" == "required" ]] || continue # optional/defaulted are not required
             src=$(_cloudify_runbook_source_label "$name" "$pkg")
             case "$src" in
                 recipe | recipe-default) ;;
@@ -1610,7 +1611,7 @@ function cloudify_runbook_execute() {
     # 7. Manifest lifecycle (Phase 3). The manifest starts with no status word;
     #    the per-dispatch workers project the word after their events (install
     #    -> installed, reconfigure -> reconfigured, verify -> verified). The
-    #    word is ALWAYS the event-log derivation (one source, REDESIGN
+    #    word is ALWAYS the event-log derivation (one source, PRD.md
     #    "manifest as cache"): the run never forces a word the events cannot
     #    prove - a failed package step already wrote its own degraded event
     #    (the worker writes what the line events cannot prove), and a failed

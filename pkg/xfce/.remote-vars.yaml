@@ -3,10 +3,9 @@
 # ~/.config/cloudify/pkgs/xfce.yaml. CLOUDIFY_XFCE_USER_PASSWORD is optional:
 # set -> used at user creation (preserved, never printed); unset -> generated
 # and printed once. No single quotes or control chars in passwords.
-CLOUDIFY_XFCE_USER=gui
-secret CLOUDIFY_XFCE_USER_PASSWORD
-CLOUDIFY_XFCE_USER_PASSWORD=
-CLOUDIFY_XFCE_SESSION=startxfce4
-CLOUDIFY_XFCE_RDP_PORT=3389
-CLOUDIFY_XFCE_INSTALL_CHROME=true
-CLOUDIFY_XFCE_UNINSTALL_USER=
+CLOUDIFY_XFCE_USER: {default: "gui"}
+CLOUDIFY_XFCE_USER_PASSWORD: {secret: true, why: "set the desktop user's password (generated on the host when absent)", needed_for: [install]}
+CLOUDIFY_XFCE_SESSION: {default: "startxfce4"}
+CLOUDIFY_XFCE_RDP_PORT: {default: "3389"}
+CLOUDIFY_XFCE_INSTALL_CHROME: {default: "true"}
+CLOUDIFY_XFCE_UNINSTALL_USER: {}

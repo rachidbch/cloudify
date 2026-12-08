@@ -73,3 +73,58 @@ source_cloudify() {
     # shellcheck disable=SC1090
     source "$CLOUDIFY_SCRIPT_DIR/cloudify" --source-only 2>/dev/null || true
 }
+
+# decl_write <pkg> <line...> - write a package's declarations to
+# $CLOUDIFY_DIR/pkg/<pkg>/.remote-vars.yaml from the old one-line shapes, so
+# fixtures keep their compact form: `NAME` (required), `NAME=` (optional),
+# `NAME=text` (defaulted, text is the display mirror) and `secret NAME` (marks
+# NAME secret). Entry order is declaration order; a name only marked secret is
+# appended as optional. Comments, blanks and other shapes write nothing.
+decl_write() {
+    local pkg="$1" line name dir
+    shift
+    local -a order=()
+    local -A body=() secret=()
+    for line in "$@"; do
+        line="${line#"${line%%[![:space:]]*}"}"
+        line="${line%"${line##*[![:space:]]}"}"
+        if [[ "$line" =~ ^secret[[:space:]]+([A-Z_][A-Z0-9_]*)$ ]]; then
+            secret[${BASH_REMATCH[1]}]=1
+        elif [[ "$line" =~ ^([A-Z_][A-Z0-9_]*)=(.*)$ ]]; then
+            name="${BASH_REMATCH[1]}"
+            [[ -v "body[$name]" ]] || order+=("$name")
+            if [[ -n "${BASH_REMATCH[2]}" ]]; then
+                body[$name]="default: $(jq -Rn --arg v "${BASH_REMATCH[2]}" '$v')"
+            else
+                body[$name]=""
+            fi
+        elif [[ "$line" =~ ^([A-Z_][A-Z0-9_]*)$ ]]; then
+            name="$line"
+            [[ -v "body[$name]" ]] || order+=("$name")
+            body[$name]="required: true"
+        fi
+    done
+    for name in "${!secret[@]}"; do
+        [[ -v "body[$name]" ]] || { order+=("$name"); body[$name]=""; }
+    done
+    dir="$CLOUDIFY_DIR/pkg/$pkg"
+    mkdir -p "$dir"
+    {
+        for name in ${order[@]+"${order[@]}"}; do
+            local fields="${body[$name]}"
+            if [[ -n "${secret[$name]:-}" ]]; then
+                fields="${fields:+$fields, }secret: true"
+            fi
+            printf '%s: {%s}\n' "$name" "$fields"
+        done
+    } > "$dir/.remote-vars.yaml"
+}
+
+# decl_mark_secret <pkg> <NAME> - mark NAME secret in the package's
+# .remote-vars.yaml, declaring it optional when it is not declared yet.
+decl_mark_secret() {
+    local file="$CLOUDIFY_DIR/pkg/$1/.remote-vars.yaml"
+    # The plain path form: an alternative-operator rewrite is a silent no-op
+    # under yq v4.52 (the test host's version).
+    NAME="$2" yq -i '.[strenv(NAME)].secret = true' "$file"
+}

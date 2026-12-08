@@ -85,7 +85,7 @@ Every run auto-logs; on failure it prints `Log: /tmp/cloudify/logs/<ts>.log` (re
 - System secrets: `~/.config/cloudify/credentials` (0600), via `cloudify credentials <section>`.
 - Forwarding: only vars on the envsubst allow-list reach a host; others are inert.
 - Git auth on hosts needs a TOKEN (`CLOUDIFY_GITHUB_READONLY_TOKEN`); GitHub rejects passwords.
-- Package secrets: `pkg/<name>/.remote-vars` declares names; values come from the caller env.
+- Package secrets: `pkg/<name>/.remote-vars.yaml` declares names; values come from the caller env.
 
 ## Security
 

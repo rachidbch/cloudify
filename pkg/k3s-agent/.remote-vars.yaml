@@ -1,0 +1,2 @@
+K3S_TOKEN: {required: true, secret: true, why: "join the agent to the k3s cluster", needed_for: [install, configure]}
+K3S_URL: {required: true}

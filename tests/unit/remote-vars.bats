@@ -51,10 +51,10 @@ _collect() {
     fi
 }
 
-# Fixture: a package declaring K3S_TOKEN in .remote-vars, no yaml on disk.
+# Fixture: a package declaring K3S_TOKEN in .remote-vars.yaml, no yaml on disk.
 make_fixture() {
     mkdir -p "$CLOUDIFY_DIR/pkg/foo"
-    printf 'K3S_TOKEN\n' > "$CLOUDIFY_DIR/pkg/foo/.remote-vars"
+    decl_write foo 'K3S_TOKEN'
 }
 
 @test "no .remote-vars: per-pkg yaml still applies (back-compat)" {

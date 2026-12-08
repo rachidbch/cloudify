@@ -19,7 +19,7 @@ teardown() {
 
 make_fixture() {
     mkdir -p "$CLOUDIFY_DIR/pkg/foo"
-    printf 'K3S_TOKEN\n' > "$CLOUDIFY_DIR/pkg/foo/.remote-vars"
+    decl_write foo 'K3S_TOKEN'
 }
 
 @test "payload and secret travel on stdin, the remote command is bash -s" {

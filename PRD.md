@@ -739,7 +739,9 @@ secretspec is the only read path and securevault, behind it, the only store.
 
 ### Declaring needs
 
-A package declares its variables in `pkg/<pkg>/.remote-vars.yaml`, read on the controller with mikefarah yq v4 (version-checked at start, as ivps does).
+A package declares its variables in `pkg/<pkg>/.remote-vars.yaml`, read with mikefarah yq v4 (version-checked before the first read, as ivps does).
+The controller and every target host read it, because the host-side child re-enumerates declarations; `cloudify init`, which runs on the host before every dispatch, installs yq when missing (Rachid's ruling 2026-12-07).
+A malformed file, an unknown field, a lowercase name or an unknown command word is an error naming the file and the fault.
 Each entry is a variable name with optional fields:
 
 ```yaml

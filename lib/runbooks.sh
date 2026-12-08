@@ -66,6 +66,13 @@ set -Eeuo pipefail
 [[ -n "${_CLOUDIFY_RUNBOOKS_LOADED:-}" ]] && return 0
 _CLOUDIFY_RUNBOOKS_LOADED=1
 
+# A run's secret needs (ADR-047): the router sources it too; the guard makes
+# the second load a no-op.
+if [[ -z "${_CLOUDIFY_NEEDS_LOADED:-}" ]]; then
+    # shellcheck source=/dev/null
+    source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/needs.sh"
+fi
+
 # The deployment manifest and the state root (lib/state.sh) are part of every
 # application-shaped run: the manifest is created under its lock before the
 # first mutating step, and its status follows the run.
@@ -1297,6 +1304,26 @@ function cloudify_deployment_run() {
         fi
         return 0
     fi
+
+    # The needs check (ADR-047): once for the whole run, after the preflight
+    # and before the first manifest write; found values are exported for the
+    # steps' child commands, which do not check again.
+    local _nsteps _nrec _nmap _nb
+    local -a _nlocal=()
+    for _nb in ${target_bindings[@]+"${target_bindings[@]}"}; do
+        [[ "${_nb#*=}" == localhost ]] && _nlocal+=("${_nb%%=*}")
+    done
+    _nsteps=$(_cloudify_needs_tmp steps) || die "deployment: cannot create a temporary file."
+    _nrec=$(_cloudify_needs_tmp rec) || { rm -f "$_nsteps"; die "deployment: cannot create a temporary file."; }
+    cloudify_needs_runbook_steps "$steps_out" "$_nsteps" ${_nlocal[@]+"${_nlocal[@]}"}
+    _nmap=$(cloudify_needs_runbook_map "$runbook") || return 1
+    if ((manifest)) && cloudify_needs_steps_declare_secrets "$_nsteps" &&
+        cloudify_manifest_exists "$app" "$flavor" "$name"; then
+        cloudify_needs_manifest_recorded "$app" "$flavor" "$name" "$_nrec"
+    fi
+    cloudify_needs_check "app run ${app:-$ref}${flavor:+/$flavor} --name $name" \
+        "${app:-$CLOUDIFY_APPLICATION}" "${flavor:-$CLOUDIFY_FLAVOR}" "$name" "$_nmap" "$_nrec" "$_nsteps"
+    rm -f "$_nsteps" "$_nrec"
 
     # The manifest exists before the first mutating step, under its own lock.
     if ((manifest)); then

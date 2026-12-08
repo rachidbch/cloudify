@@ -14,6 +14,7 @@ setup() {
     source lib/utils.sh
     source lib/os.sh
     source lib/package-api.sh
+    source lib/packages.sh
     source lib/vars.sh
     source lib/state.sh
     source lib/context.sh
@@ -129,6 +130,23 @@ field() { # field <row> <n> - the n-th \x1f field of one need row
     [ "$output" = "$(printf 'web\tAPI_KEY')" ]
 }
 
+@test "needs: the records are read only when a selected step's package declares a secret for it" {
+    rubric "a run whose packages need no secret never reads records or the inventory"
+    pkg base
+    pkg web base
+    printf 'verify\x1fweb\x1fremote\nshell\x1f\x1fremote\n' > "$STEPS"
+    run cloudify_needs_steps_declare_secrets "$STEPS"
+    [ "$status" -ne 0 ]
+    subrubric "a secret declared for another command does not count"
+    printf 'TOKEN: {required: true, secret: true, why: "x"}\n' > "$CLOUDIFY_DIR/pkg/base/.remote-vars.yaml"
+    run cloudify_needs_steps_declare_secrets "$STEPS"
+    [ "$status" -ne 0 ]
+    subrubric "a dependency's secret for the step's command counts"
+    printf 'install\x1fweb\x1fremote\n' >> "$STEPS"
+    run cloudify_needs_steps_declare_secrets "$STEPS"
+    [ "$status" -eq 0 ]
+}
+
 run_router() {
     run env HOME="$HOME" CLOUDIFY_DIR="$CLOUDIFY_DIR" CLOUDIFY_STATE_DIR="$CLOUDIFY_STATE_DIR" \
         CLOUDIFY_CREDENTIALS_DIR="$CLOUDIFY_CREDENTIALS_DIR" IVPS_CONFIG_DIR="$IVPS_CONFIG_DIR" \
@@ -188,4 +206,184 @@ EOF
     [[ "$output" == *"APP_DB - to open the database [first supply: environment, then a prompt; stored at CLOUDIFY/shop/default/prod/APP_DB]"* ]]
     [[ "$output" != *"DB_PASSWORD -"* ]]
     [ ! -s "$CALLS" ]
+}
+
+# --- the needs check: environment, then one secretspec get per missing name ---
+
+# stub_secretspec - a secretspec that logs each call and keeps the spec it was
+# given; it returns NAME's value from $VALUES (NAME=value lines) and, when
+# $NEED_TOKEN is set, only once SV_TOKENS carries that token. Otherwise it
+# fails with an error text the refusal must show verbatim.
+stub_secretspec() {
+    export VALUES="$CLOUDIFY_TMP/values" LAST_SPEC="$CLOUDIFY_TMP/last-spec"
+    : > "$VALUES"
+    cat > "$CLOUDIFY_TMP/stubs/secretspec" <<'STUB'
+#!/usr/bin/env bash
+echo "secretspec $*" >> "$CALLS"
+name="$2"; spec="$4"
+cp "$spec" "$LAST_SPEC"
+v=$(grep "^$name=" "$VALUES" | cut -d= -f2-)
+if [[ -n "$v" && ( -z "${NEED_TOKEN:-}" || " ${SV_TOKENS:-} " == *" $NEED_TOKEN "* ) ]]; then
+    printf '%s' "$v"; exit 0
+fi
+echo "Error: interaction required for $name" >&2
+exit 1
+STUB
+    chmod +x "$CLOUDIFY_TMP/stubs/secretspec"
+}
+
+gets() { grep -c '^secretspec get' "$CALLS" || true; }
+
+@test "check: a needed name already in the environment is used as is - no secretspec call" {
+    rubric "environment first: a run whose secrets are all set contacts nothing"
+    stub_secretspec
+    pkg web
+    printf 'DB_PASSWORD: {required: true, secret: true, why: "open the database"}\n' > "$CLOUDIFY_DIR/pkg/web/.remote-vars.yaml"
+    printf 'install\x1fweb\x1fremote\n' > "$STEPS"
+    export DB_PASSWORD=from-env CLOUDIFY_REMOTE_PWD=sudo-env
+    cloudify_needs_check "install web" _direct direct "" "" "$REC" "$STEPS"
+    [ "$(gets)" -eq 0 ]
+    [ "$CLOUDIFY_NEEDS_CHECKED" = 1 ]
+
+    subrubric "a working secret set to empty is supplied (passwordless sudo), a package secret is not"
+    unset CLOUDIFY_NEEDS_CHECKED
+    export CLOUDIFY_REMOTE_PWD="" CLOUDIFY_NO_INPUT=1
+    run cloudify_needs_check "install web" _direct direct "" "" "$REC" "$STEPS"
+    [ "$status" -eq 0 ]
+    [ "$(gets)" -eq 0 ]
+    export DB_PASSWORD=""
+    run cloudify_needs_check "install web" _direct direct "" "" "$REC" "$STEPS"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"First supply: set DB_PASSWORD and re-run."* ]]
+}
+
+@test "check: one secretspec get per missing vault name, through a ref to its path; values exported" {
+    rubric "missing working and replay secrets are read one key at a time from securevault grants"
+    stub_secretspec
+    pkg web
+    printf 'API_KEY: {secret: true, why: "call the API"}\n' > "$CLOUDIFY_DIR/pkg/web/.remote-vars.yaml"
+    printf 'web\tAPI_KEY\n' > "$REC"
+    printf 'configure\x1fweb\x1fremote\n' > "$STEPS"
+    printf 'CLOUDIFY_REMOTE_PWD=sudo-vault\nAPI_KEY=api-vault\n' > "$VALUES"
+    unset CLOUDIFY_REMOTE_PWD API_KEY
+    export XDG_RUNTIME_DIR="$CLOUDIFY_TMP/run"
+    cloudify_needs_check "configure web" shop default prod "" "$REC" "$STEPS"
+    [ "$CLOUDIFY_REMOTE_PWD" = sudo-vault ]
+    [ "$API_KEY" = api-vault ]
+    [ "$(gets)" -eq 2 ]
+    grep -q -- '--provider securevault://grants' "$CALLS"
+    grep -q -- '--caller cloudify' "$CALLS"
+    grep -qF 'API_KEY = { description = "cloudify", required = false, ref = { item = "CLOUDIFY/shop/default/prod/API_KEY" } }' "$LAST_SPEC"
+    grep -qF 'ref = { item = "CLOUDIFY/credentials/CLOUDIFY_REMOTE_PWD" }' "$LAST_SPEC"
+    [ "$SV_TOKENS_FILE" = "$XDG_RUNTIME_DIR/securevault/cloudify-tokens" ]
+    subrubric "the per-run spec file is gone after the check"
+    [ -z "$(find "${CLOUDIFY_CONTEXT_DIR:-/tmp}" -maxdepth 1 -name '.needs-spec-*' -newer "$STEPS" 2>/dev/null)" ]
+}
+
+@test "check: without a terminal a missing needed secret refuses, naming it, why, the vault error, the grant and the exact re-run" {
+    rubric "refuse before any side effect with ivps's block (ADR-047)"
+    stub_secretspec
+    pkg web
+    printf 'DB_PASSWORD: {required: true, secret: true, why: "open the database"}\n' > "$CLOUDIFY_DIR/pkg/web/.remote-vars.yaml"
+    printf 'install\x1fweb\x1fremote\n' > "$STEPS"
+    unset CLOUDIFY_REMOTE_PWD DB_PASSWORD
+    export CLOUDIFY_NO_INPUT=1 XDG_RUNTIME_DIR="$CLOUDIFY_TMP/run"
+    _CLOUDIFY_ARGV=(--on box install web)
+    run cloudify_needs_check "install web" _direct direct "" "" "$REC" "$STEPS"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"cloudify install web needs secrets it could not get. Nothing was changed."* ]]
+    [[ "$output" == *"CLOUDIFY_REMOTE_PWD - to run sudo on the target host"* ]]
+    [[ "$output" == *"Could not get CLOUDIFY_REMOTE_PWD from the vault at CLOUDIFY/credentials/CLOUDIFY_REMOTE_PWD:"* ]]
+    [[ "$output" == *"Error: interaction required for CLOUDIFY_REMOTE_PWD"* ]]
+    [[ "$output" == *"sudo sv grant CLOUDIFY/credentials/CLOUDIFY_REMOTE_PWD -t 300"* ]]
+    [[ "$output" == *"$XDG_RUNTIME_DIR/securevault/cloudify-tokens (mode 0600)"* ]]
+    [[ "$output" == *"SV_TOKEN=<token> cloudify --on box install web"* ]]
+    subrubric "a first-supply input is never read from the vault: set it and re-run"
+    [[ "$output" == *"DB_PASSWORD - to open the database"* ]]
+    [[ "$output" == *"First supply: set DB_PASSWORD and re-run."* ]]
+    ! grep -q 'get DB_PASSWORD' "$CALLS" || false
+    [ "$(gets)" -eq 1 ]
+}
+
+@test "check: an optional first-supply secret that is absent is skipped" {
+    rubric "optional secrets are used when present and never asked for"
+    stub_secretspec
+    pkg web
+    printf 'API_KEY: {secret: true, why: "call the API"}\n' > "$CLOUDIFY_DIR/pkg/web/.remote-vars.yaml"
+    printf 'install\x1fweb\x1flocal\n' > "$STEPS"
+    unset API_KEY
+    export CLOUDIFY_NO_INPUT=1
+    run cloudify_needs_check "install web" _direct direct "" "" "$REC" "$STEPS"
+    [ "$status" -eq 0 ]
+    [ "$(gets)" -eq 0 ]
+}
+
+@test "check: verify and uninstall complete with recorded secrets they do not need" {
+    rubric "a verify or uninstall is never refused for a secret it does not use"
+    stub_secretspec
+    pkg web
+    printf 'DB_PASSWORD: {required: true, secret: true, why: "open the database"}\n' > "$CLOUDIFY_DIR/pkg/web/.remote-vars.yaml"
+    printf 'web\tDB_PASSWORD\n' > "$REC"
+    printf 'verify\x1fweb\x1flocal\nuninstall\x1fweb\x1flocal\n' > "$STEPS"
+    unset DB_PASSWORD
+    export CLOUDIFY_NO_INPUT=1
+    run cloudify_needs_check "verify web" shop default prod "" "$REC" "$STEPS"
+    [ "$status" -eq 0 ]
+    [ "$(gets)" -eq 0 ]
+}
+
+@test "check: with a terminal the wait takes a pasted token and fetches only what is missing; q aborts" {
+    rubric "ivps's bounded wait: grant, paste, retry the missing key only"
+    stub_secretspec
+    printf 'shell\x1f\x1fremote\n' > "$STEPS"
+    printf 'CLOUDIFY_REMOTE_PWD=sudo-vault\n' > "$VALUES"
+    unset CLOUDIFY_REMOTE_PWD CLOUDIFY_NO_INPUT SV_TOKENS
+    export NEED_TOKEN=sv_abc123 CLOUDIFY_GRANT_WAIT=5 XDG_RUNTIME_DIR="$CLOUDIFY_TMP/run"
+    printf 'here it is: SV_TOKEN=sv_abc123\n' > "$CLOUDIFY_TMP/answers"
+    export CLOUDIFY_GRANT_INPUT="$CLOUDIFY_TMP/answers"
+    cloudify_needs_check "shell" _direct direct "" "" "$REC" "$STEPS" 2> "$CLOUDIFY_TMP/err"
+    [ "$CLOUDIFY_REMOTE_PWD" = sudo-vault ]
+    [ "$(gets)" -eq 2 ]
+    grep -q 'is waiting for secrets from the vault' "$CLOUDIFY_TMP/err"
+    subrubric "the token file exists, mode 0600, before the user needs it"
+    [ "$(stat -c %a "$XDG_RUNTIME_DIR/securevault/cloudify-tokens")" = 600 ]
+
+    subrubric "q aborts, nothing changed"
+    unset CLOUDIFY_REMOTE_PWD CLOUDIFY_NEEDS_CHECKED SV_TOKENS
+    printf 'q\n' > "$CLOUDIFY_TMP/answers"
+    run cloudify_needs_check "shell" _direct direct "" "" "$REC" "$STEPS"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"Aborted. Nothing was changed."* ]]
+}
+
+@test "router: a bare command missing a needed secret refuses before any side effect" {
+    rubric "the check runs before the deployment name is allocated and before the recipe"
+    pkg web
+    printf 'touch "%s"\n' "$CLOUDIFY_TMP/recipe-ran" > "$CLOUDIFY_DIR/pkg/web/init.sh"
+    printf 'DB_PASSWORD: {required: true, secret: true, why: "open the database"}\n' > "$CLOUDIFY_DIR/pkg/web/.remote-vars.yaml"
+    run_router --no-input install web
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"cloudify install web needs secrets it could not get. Nothing was changed."* ]]
+    [[ "$output" == *"First supply: set DB_PASSWORD and re-run."* ]]
+    [ ! -e "$CLOUDIFY_TMP/recipe-ran" ]
+    [ ! -e "$CLOUDIFY_STATE_DIR" ]
+    [ ! -s "$CALLS" ]
+}
+
+@test "check: without secretspec the refusal says so, and re-runs the command it was given" {
+    rubric "a missing secretspec is named plainly, never as a shell error"
+    rm -f "$CLOUDIFY_TMP/stubs/secretspec"
+    local d p=""
+    IFS=: read -ra _dirs <<< "$PATH"
+    for d in "${_dirs[@]}"; do [[ -x "$d/secretspec" ]] || p+="${p:+:}$d"; done
+    PATH="$p"
+    ! command -v secretspec || false
+    printf 'shell\x1f\x1fremote\n' > "$STEPS"
+    unset CLOUDIFY_REMOTE_PWD _CLOUDIFY_ARGV
+    export CLOUDIFY_NO_INPUT=1
+    run cloudify_needs_check "shell" _direct direct "" "" "$REC" "$STEPS"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"secretspec is not installed (https://secretspec.dev)"* ]]
+    [[ "$output" != *"command not found"* ]]
+    [[ "$output" == *"SV_TOKEN=<token> cloudify shell"* ]]
 }

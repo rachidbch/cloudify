@@ -143,8 +143,8 @@ function cloudify_context_candidate_names() {
 # `NAME\x1fkind\x1fdigest\x1fraw` line per recorded value, records sorted and
 # merged first-per-name (the namespace is dispatch-global).
 #   kind=value  - seedable: a non-secret recorded source form
-#   kind=secret - a "****" name marker - it can never seed, the caller must
-#                 resupply it (Secrets enter through the environment, ADR-037)
+#   kind=secret - a "****" name marker - it can never seed; the run's needs
+#                 check asks for it when the command needs it (ADR-047)
 # mode reconfigure filters to user-forced names; verify and teardown take
 # every recorded value. Prints the seed path (0600, context dir). A
 # deployment with no applied record on the host dies named: reconfigure,
@@ -216,26 +216,6 @@ _cloudify_context_seed_walk() {
         [[ -n "${_ctx_candidate[$n]:-}" ]] || continue
         [[ "$kind" == value ]] || continue
         _cloudify_vars_emit "$n" "$(_cloudify_vars_raw_decode "$raw")" no-clobber "" "$label"
-    done < "$seed"
-}
-
-# _cloudify_context_seed_check - after the walk, every recorded secret-name
-# marker must be resupplied (caller env or a store). The lean record carries
-# no digest, so there is no equality check to fail: the name must simply be
-# present before any dispatch - a recorded secret never falls back to a
-# recipe default. (The demand check itself is removed in the environment-only
-# secret plumbing slice.)
-_cloudify_context_seed_check() {
-    local seed="${CLOUDIFY_APPLIED_SEED:-}" line n kind raw
-    [[ -n "$seed" && -f "$seed" ]] || return 0
-    while IFS=$'\x1f' read -r n kind _ raw; do
-        [[ "$kind" == "secret" ]] || continue
-        [[ -n "${_ctx_candidate[$n]:-}" ]] || continue
-        if [[ -z "${!n:-}" ]]; then
-            die "applied seed: value '$n' is recorded as a secret name; resupply it in the caller environment or the deployment store."
-        fi
-        # No digest comparison: the lean record carries no digest - a recorded
-        # secret name is a demand marker, never an equality claim.
     done < "$seed"
 }
 
@@ -373,9 +353,9 @@ function cloudify_context_build() {
         cloudify_vars_env_read "${candidates[@]}" > /dev/null
     fi
 
-    # Recorded secret-name markers: resupplied by name, or the
-    # dispatch dies named before any payload is built.
-    _cloudify_context_seed_check
+    # Recorded secret-name markers are no longer checked here: the run's
+    # needs check (lib/needs.sh, ADR-047) demands only the secrets the
+    # command needs, once per run, before any side effect.
 
     local top_kind="package"
     [[ "$action" == "verify" ]] && top_kind="verified"

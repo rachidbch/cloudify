@@ -15,6 +15,7 @@ function usage() {
         cloudify help                                   print this usage help
         cloudify --version                              print the version (strict semver, VERSION file)
         cloudify --needed-secrets <command> [--json]    the secrets that command needs, why, and the grant line (contacts nothing)
+        cloudify --no-input ...                         never prompt or wait for a grant; a missing secret refuses
         cloudify init                                   Full setup: PATH, tools, credentials (once per machine)
         cloudify credentials|c                          Set all credentials interactively
         cloudify credentials <section>                  Set specific credentials (remote, local, github, gitlab)
@@ -379,6 +380,9 @@ function _cloudify_dispatch() {
     local packages="$3"
 
     [[ "$packages" == *--install || "$packages" == *--configure || "$packages" == *--uninstall ]] && die "Cloudify usage error: Empty package section."
+    # The needs check (ADR-047): once per run, before the name is allocated
+    # and before any side effect; it may read the remote sudo password itself.
+    cloudify_needs_dispatch_check "$action" "$hosts" "$packages"
     [[ "$hosts" != "localhost" ]] && _cloudify_require_remote_creds
 
     # ADR-032 + the --name addressing rule: a bare MUTATING invocation (no
@@ -519,6 +523,9 @@ function main() {
 
     # Setup colors
     cloudify_setup_colors
+
+    # The exact arguments, for the re-run line of a refusal.
+    declare -ga _CLOUDIFY_ARGV=("$@")
 
     # `--needed-secrets`: what a command would need, before the log opens -
     # it writes nothing and contacts no secret store (ADR-047, like ivps).
@@ -897,6 +904,10 @@ function main() {
             ;;
         --no-verify)
             export CLOUDIFY_NO_VERIFY=true
+            ;;
+        --no-input)
+            # No prompt and no grant wait: a missing secret refuses (ADR-047).
+            export CLOUDIFY_NO_INPUT=1
             ;;
         --verify)
             export CLOUDIFY_VERIFY_ONLY=true

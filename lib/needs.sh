@@ -83,6 +83,27 @@ cloudify_needs_recorded() {
     done < <(find "$root/$app/$flavor/$dep/packages" -mindepth 3 -maxdepth 3 -name state.json | sort)
 }
 
+# cloudify_needs_steps_declare_secrets <steps-file> - true when a step's package
+# (or one of its dependencies) declares a secret for that step's command. Only
+# then do the recorded names matter, so the records (and the inventory that
+# locates them) are read only then.
+cloudify_needs_steps_declare_secrets() {
+    local word pkg where pkgs p decls name kind kwhy ops
+    while IFS=$'\x1f' read -r word pkg where; do
+        [[ -n "$word" && -n "$pkg" ]] || continue
+        word=$(cloudify_needs_word "$word") || continue
+        pkgs=$(_cloudify_needs_packages "$pkg") || exit 1
+        while IFS= read -r p; do
+            [[ -n "$p" ]] || continue
+            decls=$(cloudify_vars_secret_decls "$p") || exit 1
+            while IFS=$'\x1f' read -r name kind kwhy ops; do
+                [[ -n "$name" && ",$ops," == *",$word,"* ]] && return 0
+            done <<< "$decls"
+        done <<< "$pkgs"
+    done < "$1"
+    return 1
+}
+
 # cloudify_needs_compute <app> <flavor> <deployment> <map> <recorded-file> <steps-file>
 # A run's needs, one `NAME\x1fwhy\x1foptional\x1fsupply\x1fpath` line per name,
 # first-need order.
@@ -257,14 +278,33 @@ _cloudify_needs_runbook_args() {
     _cloudify_identity_check_component "deployment name" "$_NEEDS_DEP"
     [[ -n "$runbook" ]] || runbook=$(cloudify_runbook_find_app "$_NEEDS_APP" "$_NEEDS_FLAVOR") || exit 1
 
-    local parse_out steps_out map_out pkgvar input line type rest tgt pkg t where
+    local parse_out steps_out
     parse_out=$(cloudify_runbook_parse "$runbook") || exit 1
     steps_out=$(_cloudify_runbook_select_steps "$runbook" "$parse_out" ${phases[@]+"${phases[@]}"}) || exit 1
-    map_out=$(cloudify_runbook_map "$runbook") || exit 1
-    _NEEDS_MAP=""
+    _NEEDS_MAP=$(cloudify_needs_runbook_map "$runbook") || exit 1
+    cloudify_needs_runbook_steps "$steps_out" "$steps" ${local_targets[@]+"${local_targets[@]}"}
+    if cloudify_needs_steps_declare_secrets "$steps" &&
+        cloudify_manifest_exists "$_NEEDS_APP" "$_NEEDS_FLAVOR" "$_NEEDS_DEP"; then
+        cloudify_needs_manifest_recorded "$_NEEDS_APP" "$_NEEDS_FLAVOR" "$_NEEDS_DEP" "$recorded"
+    fi
+}
+
+# cloudify_needs_runbook_map <runbook> - the map as `PACKAGE_VAR=INPUT[,...]`.
+cloudify_needs_runbook_map() {
+    local map_out pkgvar input map=""
+    map_out=$(cloudify_runbook_map "$1") || exit 1
     while IFS=$'\t' read -r pkgvar input; do
-        [[ -n "$pkgvar" ]] && _NEEDS_MAP="${_NEEDS_MAP:+$_NEEDS_MAP,}$pkgvar=$input"
+        [[ -n "$pkgvar" ]] && map="${map:+$map,}$pkgvar=$input"
     done <<< "$map_out"
+    printf '%s' "$map"
+}
+
+# cloudify_needs_runbook_steps <selected-steps> <steps-file> [local-target...]
+# One steps-file line per selected runbook step (type, package, remote unless
+# its target is bound to localhost).
+cloudify_needs_runbook_steps() {
+    local steps_out="$1" steps="$2" line type rest tgt pkg t where
+    shift 2
     while IFS= read -r line; do
         [[ -n "$line" ]] || continue
         type="${line%%$'\t'*}"; rest="${line#*$'\t'}"
@@ -272,25 +312,27 @@ _cloudify_needs_runbook_args() {
         tgt="${rest%%$'\t'*}"; rest="${rest#*$'\t'}"
         pkg="${rest%%$'\t'*}"
         where=remote
-        for t in ${local_targets[@]+"${local_targets[@]}"}; do [[ "$t" == "$tgt" ]] && where=local; done
+        for t in "$@"; do [[ "$t" == "$tgt" ]] && where=local; done
         printf '%s\x1f%s\x1f%s\n' "$type" "$pkg" "$where" >> "$steps"
     done <<< "$steps_out"
+}
 
-    # Recorded names: on every host the deployment's manifest binds.
-    if cloudify_manifest_exists "$_NEEDS_APP" "$_NEEDS_FLAVOR" "$_NEEDS_DEP"; then
-        local bindings bline node inst root
-        bindings=$(cloudify_manifest_bindings "$_NEEDS_APP" "$_NEEDS_FLAVOR" "$_NEEDS_DEP") || exit 1
-        # Split by hand: a tab is IFS whitespace, so `read` would collapse an
-        # empty node or instance field.
-        while IFS= read -r bline; do
-            bline="${bline#*$'\t'}"; bline="${bline#*$'\t'}"   # drop slot, address
-            node="${bline%%$'\t'*}"; bline="${bline#*$'\t'}"
-            inst="${bline%%$'\t'*}"
-            [[ -n "$node" ]] || continue
-            root=$(cloudify_state_inventory_root "$node" "$inst") || exit 1
-            cloudify_needs_recorded "$root" "$_NEEDS_APP" "$_NEEDS_FLAVOR" "$_NEEDS_DEP" >> "$recorded"
-        done <<< "$bindings"
-    fi
+# cloudify_needs_manifest_recorded <app> <flavor> <deployment> <recorded-file>
+# The recorded names on every host the deployment's manifest binds.
+cloudify_needs_manifest_recorded() {
+    local app="$1" flavor="$2" dep="$3" recorded="$4" bindings bline node inst root
+    bindings=$(cloudify_manifest_bindings "$app" "$flavor" "$dep") || exit 1
+    # Split by hand: a tab is IFS whitespace, so `read` would collapse an
+    # empty node or instance field.
+    while IFS= read -r bline; do
+        [[ -n "$bline" ]] || continue
+        bline="${bline#*$'\t'}"; bline="${bline#*$'\t'}"   # drop slot, address
+        node="${bline%%$'\t'*}"; bline="${bline#*$'\t'}"
+        inst="${bline%%$'\t'*}"
+        [[ -n "$node" ]] || continue
+        root=$(cloudify_state_inventory_root "$node" "$inst") || exit 1
+        cloudify_needs_recorded "$root" "$app" "$flavor" "$dep" >> "$recorded"
+    done <<< "$bindings"
 }
 
 # _cloudify_needs_bare_args <steps> <recorded> [--name N] [--on <targets>...]
@@ -336,6 +378,8 @@ _cloudify_needs_bare_args() {
 
     if [[ -n "$_NEEDS_DEP" ]]; then
         _cloudify_identity_check_component "deployment name" "$_NEEDS_DEP"
+    fi
+    if [[ -n "$_NEEDS_DEP" ]] && cloudify_needs_steps_declare_secrets "$steps"; then
         local line node inst root
         for t in ${targets[@]+"${targets[@]}"} ; do
             line=$(_cloudify_target_resolve "$t") || exit 1
@@ -345,4 +389,263 @@ _cloudify_needs_bare_args() {
             cloudify_needs_recorded "$root" "$_NEEDS_APP" "$_NEEDS_FLAVOR" "$_NEEDS_DEP" >> "$recorded"
         done
     fi
+}
+
+# --- the needs check: read what is missing, wait or refuse (once per run) ---
+
+# _cloudify_needs_tmp <label> - a temporary file in the run's swept context
+# directory (created 0700 when the run has not made it yet), else /tmp.
+_cloudify_needs_tmp() {
+    local dir="${CLOUDIFY_CONTEXT_DIR:-/tmp}"
+    if [[ ! -d "$dir" ]]; then
+        mkdir -p "$dir" && chmod 700 "$dir" || return 1
+    fi
+    mktemp "$dir/.needs-$1-XXXXXX"
+}
+
+
+# The grant wait in seconds, ivps's default; CLOUDIFY_GRANT_WAIT overrides.
+_CLOUDIFY_NEEDS_WAIT=${CLOUDIFY_GRANT_WAIT:-600}
+# The provider Cloudify reads through: securevault's grants, never the vault.
+_CLOUDIFY_NEEDS_PROVIDER="securevault://grants"
+
+# cloudify_needs_tokens_file - Cloudify's grant token file (SV_TOKENS_FILE). A
+# caller-set SV_TOKENS_FILE wins; it is exported to the ivps Cloudify runs, so
+# one pasted token serves both.
+cloudify_needs_tokens_file() {
+    printf '%s\n' "${SV_TOKENS_FILE:-${XDG_RUNTIME_DIR:+$XDG_RUNTIME_DIR/securevault/cloudify-tokens}}"
+}
+
+# _cloudify_needs_can_wait - a terminal can be opened and input is allowed
+# (ivps's rule: stderr is a terminal and /dev/tty opens; --no-input or
+# CLOUDIFY_NO_INPUT=1 turns it off). CLOUDIFY_GRANT_INPUT (tests) names a file
+# to read the answers from instead.
+_cloudify_needs_can_wait() {
+    [[ -z "${CLOUDIFY_NO_INPUT:-}" ]] || return 1
+    [[ -z "${CLOUDIFY_GRANT_INPUT:-}" ]] || return 0
+    [[ -t 2 ]] && (exec </dev/tty) 2>/dev/null
+}
+
+# _cloudify_needs_spec <file> <NAME>\x1f<path>... - the per-run secretspec file:
+# each NAME declared with a `ref` to its vault path (secretspec names must be
+# identifiers; the path carries the `/`).
+_cloudify_needs_spec() {
+    local file="$1" e
+    shift
+    {
+        printf '[project]\nname = "cloudify"\nrevision = "1.0"\n\n[profiles.default]\n'
+        for e in "$@"; do
+            printf '%s = { description = "cloudify", required = false, ref = { item = "%s" } }\n' \
+                "${e%%$'\x1f'*}" "${e#*$'\x1f'}"
+        done
+    } > "$file"
+}
+
+# _cloudify_needs_fetch <NAME> <spec> <errors-file> - one `secretspec get`;
+# exports NAME on success. On failure appends secretspec's own text, verbatim,
+# to the errors file under the name.
+_cloudify_needs_fetch() {
+    local name="$1" spec="$2" errs="$3" value errf
+    if ! command -v secretspec > /dev/null 2>&1; then
+        printf '%s\x1f%s\n' "$name" "secretspec is not installed (https://secretspec.dev); Cloudify reads the vault through it." >> "$errs"
+        return 1
+    fi
+    errf=$(_cloudify_needs_tmp err) || return 1
+    if value=$(secretspec get "$name" -f "$spec" --provider "$_CLOUDIFY_NEEDS_PROVIDER" \
+            --reason "cloudify ${_CLOUDIFY_NEEDS_CMD:-run}" --caller cloudify </dev/null 2>"$errf") \
+        && [[ -n "$value" ]]; then
+        rm -f "$errf"
+        export "$name=$value"
+        return 0
+    fi
+    [[ -s "$errf" ]] || printf 'secretspec get printed no value\n' > "$errf"
+    { printf '%s\x1f' "$name"; grep -v '^[[:space:]]*$' "$errf" | head -6 | paste -sd$'\x1e' -; } >> "$errs"
+    rm -f "$errf"
+    return 1
+}
+
+# _cloudify_needs_block <waiting:0|1> <errors-file> <entry>... - the block
+# printed when secrets are missing (ivps's shape). Entries are
+# `NAME\x1fwhy\x1fsupply\x1fpath`.
+_cloudify_needs_block() {
+    local waiting="$1" errs="$2" e name why supply path err rerun tok
+    shift 2
+    local -a vault=()
+    if [[ -n "${_CLOUDIFY_ARGV[0]+x}" ]]; then
+        rerun="cloudify$(printf ' %q' "${_CLOUDIFY_ARGV[@]}")"
+    else
+        rerun="cloudify $_CLOUDIFY_NEEDS_CMD"
+    fi
+    tok=$(cloudify_needs_tokens_file)
+    if [[ "$waiting" == 1 ]]; then
+        printf 'cloudify %s is waiting for secrets from the vault.\n' "$_CLOUDIFY_NEEDS_CMD"
+    else
+        printf 'cloudify %s needs secrets it could not get. Nothing was changed.\n' "$_CLOUDIFY_NEEDS_CMD"
+    fi
+    for e in "$@"; do
+        IFS=$'\x1f' read -r name why supply path <<< "$e"
+        printf '  %s - to %s\n' "$name" "${why:-(no reason declared)}"
+        if [[ "$supply" == first ]]; then
+            printf '    First supply: set %s and re-run.\n' "$name"
+            continue
+        fi
+        vault+=("$path")
+        [[ "$waiting" == 1 ]] && continue
+        err=$(grep -a "^$name"$'\x1f' "$errs" 2>/dev/null | tail -1 | cut -d$'\x1f' -f2- | tr $'\x1e' '\n')
+        printf '    Could not get %s from the vault at %s:\n' "$name" "$path"
+        printf '%s\n' "${err:-(no message)}" | sed 's/^/      /'
+    done
+    ((${#vault[@]})) || return 0
+    printf 'To grant, the owner runs:\n'
+    for path in "${vault[@]}"; do printf '  sudo sv grant %s -t %s\n' "$path" "$_CLOUDIFY_NEEDS_GRANT_SECONDS"; done
+    if [[ "$waiting" == 1 ]]; then
+        printf 'then pastes each printed SV_TOKEN=... line here%s, or types q to abort.\n' "${tok:+ (or puts it in $tok)}"
+        return 0
+    fi
+    if [[ -n "$tok" ]]; then
+        printf 'then puts each printed SV_TOKEN=... line in %s (mode 0600) and reruns:\n  %s\nor reruns with the token(s):\n' "$tok" "$rerun"
+    else
+        printf 'then reruns with the token(s):\n'
+    fi
+    if ((${#vault[@]} > 1)); then printf '  SV_TOKENS="<token> <token>" %s\n' "$rerun"; else printf '  SV_TOKEN=<token> %s\n' "$rerun"; fi
+}
+
+# _cloudify_needs_wait <spec> <errors-file> <entry>... - ivps's bounded wait:
+# show what is missing, read one line per round (a pasted sv_ token joins
+# SV_TOKENS for this run), fetch again only what is still missing; `q` aborts.
+# Leaves the entries still missing in _CLOUDIFY_NEEDS_STILL.
+_cloudify_needs_wait() {
+    local spec="$1" errs="$2" e line tok left fd deadline=$((SECONDS + _CLOUDIFY_NEEDS_WAIT)) tf
+    shift 2
+    _CLOUDIFY_NEEDS_STILL=("$@")
+    # The token file exists before the user needs it, with the mode the
+    # provider accepts (an editor would create it world-readable).
+    tf=$(cloudify_needs_tokens_file)
+    if [[ -n "$tf" ]]; then
+        install -d -m 700 "$(dirname "$tf")" 2>/dev/null || true
+        [[ -f "$tf" ]] || (umask 077; : > "$tf") 2>/dev/null || true
+    fi
+    exec {fd}<"${CLOUDIFY_GRANT_INPUT:-/dev/tty}" || return 0
+    while ((${#_CLOUDIFY_NEEDS_STILL[@]})); do
+        printf '%s[WAIT]%s %s\n' "${YELLOW:-}" "${RESET:-}" "$(_cloudify_needs_block 1 "$errs" "${_CLOUDIFY_NEEDS_STILL[@]}")" >&2
+        left=$((deadline - SECONDS))
+        ((left > 0)) || break
+        IFS= read -r -t "$left" -u "$fd" line || break
+        case "$line" in q | Q) exec {fd}<&-; die "Aborted. Nothing was changed." ;; esac
+        tok=$(grep -oE 'sv_[A-Za-z0-9_-]+' <<< "$line" | tr '\n' ' ' || true)
+        tok="${tok% }"
+        [[ -z "$tok" ]] || export SV_TOKENS="${SV_TOKENS:+$SV_TOKENS }$tok"
+        local -a still=()
+        for e in "${_CLOUDIFY_NEEDS_STILL[@]}"; do
+            _cloudify_needs_fetch "${e%%$'\x1f'*}" "$spec" "$errs" || still+=("$e")
+        done
+        _CLOUDIFY_NEEDS_STILL=(${still[@]+"${still[@]}"})
+    done
+    exec {fd}<&-
+    return 0
+}
+
+# cloudify_needs_check <cmd-text> <app> <flavor> <deployment> <map> <recorded-file> <steps-file>
+# The needs check (PRD.md "Computing a run's needs"), once per run before its
+# first side effect: a name already in the environment is used as is; a
+# missing working or replay secret is read with one `secretspec get` each
+# through a per-run 0600 spec of `ref`s; a missing required first-supply input
+# cannot be read from anywhere yet. With a terminal the vault reads wait for a
+# grant; otherwise, or when anything is still missing, the run refuses with the
+# needs block. Found values are exported, and CLOUDIFY_NEEDS_CHECKED=1 tells
+# the child commands of this run not to check again.
+function cloudify_needs_check() {
+    [[ -z "${CLOUDIFY_NEEDS_CHECKED:-}" ]] || return 0
+    local cmd="$1" rows name why optional supply path spec errs
+    shift
+    rows=$(cloudify_needs_compute "$@") || exit 1
+    export _CLOUDIFY_NEEDS_CMD="$cmd"
+    local tf
+    tf=$(cloudify_needs_tokens_file)
+    [[ -z "$tf" ]] || export SV_TOKENS_FILE="$tf"
+
+    local -a vault=() first=() refs=()
+    while IFS=$'\x1f' read -r name why optional supply path; do
+        [[ -n "$name" && -z "${!name:-}" ]] || continue
+        # A working secret set to empty is supplied: an empty sudo password
+        # means passwordless sudo, as the router has always accepted.
+        [[ "$supply" == working && -n "${!name+x}" ]] && continue
+        if [[ "$supply" == first ]]; then
+            [[ "$optional" == true ]] || first+=("$name"$'\x1f'"$why"$'\x1f'first$'\x1f')
+        else
+            vault+=("$name"$'\x1f'"$why"$'\x1f'"$supply"$'\x1f'"$path")
+            refs+=("$name"$'\x1f'"$path")
+            [[ "$optional" == true ]] && vault[-1]+=$'\x1f'optional
+        fi
+    done <<< "$rows"
+
+    local -a missing=()
+    if ((${#vault[@]})); then
+        spec=$(_cloudify_needs_tmp spec) || die "needs: cannot create the secretspec file."
+        errs=$(_cloudify_needs_tmp errs) || { rm -f "$spec"; die "needs: cannot create a temporary file."; }
+        chmod 600 "$spec" "$errs"
+        _cloudify_needs_spec "$spec" "${refs[@]}"
+        local e opt_flag
+        for e in "${vault[@]}"; do
+            _cloudify_needs_fetch "${e%%$'\x1f'*}" "$spec" "$errs" && continue
+            opt_flag="${e##*$'\x1f'}"
+            [[ "$opt_flag" == optional ]] || missing+=("$e")
+        done
+        if ((${#missing[@]})) && _cloudify_needs_can_wait; then
+            _cloudify_needs_wait "$spec" "$errs" "${missing[@]}"
+            missing=(${_CLOUDIFY_NEEDS_STILL[@]+"${_CLOUDIFY_NEEDS_STILL[@]}"})
+        fi
+    fi
+    missing+=(${first[@]+"${first[@]}"})
+    if ((${#missing[@]})); then
+        local block
+        block=$(_cloudify_needs_block 0 "${errs:-/dev/null}" "${missing[@]}")
+        rm -f "${spec:-}" "${errs:-}"
+        printf '%s[ERROR]%s %s\n' "${RED:-}" "${RESET:-}" "$block" >&2
+        exit 1
+    fi
+    rm -f "${spec:-}" "${errs:-}"
+    export CLOUDIFY_NEEDS_CHECKED=1
+    return 0
+}
+
+# cloudify_needs_dispatch_check <action> <hosts> <packages> - the needs check of
+# a bare package command, called by the router's dispatch before the deployment
+# name is allocated. <packages> is the router's `--action pkg... [--action
+# pkg...]` string. Recorded names are read only for an explicitly named direct
+# deployment (--name). Skipped inside a run already checked (a runbook step's
+# child command).
+cloudify_needs_dispatch_check() {
+    [[ -z "${CLOUDIFY_NEEDS_CHECKED:-}" ]] || return 0
+    local action="$1" hosts="$2" packages="$3" word where=local tokn steps recorded dep="" t node rest inst root cmd=""
+    [[ "$hosts" == localhost ]] || where=remote
+    steps=$(_cloudify_needs_tmp steps) || die "needs: cannot create a temporary file."
+    recorded=$(_cloudify_needs_tmp rec) || { rm -f "$steps"; die "needs: cannot create a temporary file."; }
+    word="$action"
+    for tokn in $packages; do
+        if [[ "$tokn" == --* ]]; then
+            word="${tokn#--}"
+            [[ "${CLOUDIFY_VERIFY_ONLY:-}" == true ]] && word=verify
+            cmd+="${cmd:+ }$word"
+            continue
+        fi
+        cmd+=" $tokn"
+        printf '%s\x1f%s\x1f%s\n' "$word" "$tokn" "$where" >> "$steps"
+    done
+    [[ -s "$steps" ]] || printf '%s\x1f\x1f%s\n' "$word" "$where" >> "$steps"
+    if [[ -z "${CLOUDIFY_APPLICATION:-}" && -n "${CLOUDIFY_DEPLOYMENT_NAME:-}" ]]; then
+        dep="$CLOUDIFY_DEPLOYMENT_NAME"
+    fi
+    if [[ -n "$dep" ]] && cloudify_needs_steps_declare_secrets "$steps"; then
+        for t in ${_CLOUDIFY_TARGETS[@]+"${_CLOUDIFY_TARGETS[@]}"}; do
+            node="${t%%$'\t'*}"; rest="${t#*$'\t'}"; inst="${rest%%$'\t'*}"
+            # Localhost keeps no inventory records here (the named localhost
+            # arm is not wired); only a remote target can hold them.
+            [[ -n "$node" && "${t##*$'\t'}" != localhost ]] || continue
+            root=$(cloudify_state_inventory_root "$node" "$inst") || exit 1
+            cloudify_needs_recorded "$root" "$_DIRECT_APP" "$_DIRECT_FLAVOR" "$dep" >> "$recorded"
+        done
+    fi
+    cloudify_needs_check "${cmd:-$word}" "$_DIRECT_APP" "$_DIRECT_FLAVOR" "$dep" "" "$recorded" "$steps"
+    rm -f "$steps" "$recorded"
 }

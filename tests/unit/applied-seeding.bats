@@ -5,9 +5,9 @@
 # stores until you unset it); non-forced values never seed (the store
 # re-supplies them, a deleted entry lets the recipe default return). Verify
 # and teardown seed ALL recorded values, below the stores, so inputs resupply
-# over them. A "****" entry is a secret-name marker: it never seeds a value
-# and demands resupply by name - the lean record carries no digest, so there
-# is no equality check (environment-only secrets, ADR-037).
+# over them. A "****" entry is a secret-name marker: it never seeds a value;
+# the run's needs check (lib/needs.sh, ADR-047) asks for it when the command
+# needs it. The lean record carries no digest, so there is no equality check.
 
 source tests/helpers/common.bash
 
@@ -143,14 +143,14 @@ _build() {
     [ "$status" -ne 0 ]
 }
 
-@test "reconfigure: a recorded secret name demands resupply by name, never by value equality" {
+@test "reconfigure: a recorded secret name never seeds and is not demanded by the context build" {
+    rubric "the run's needs check owns secret demand (ADR-047); the build neither seeds nor refuses a recorded secret"
     _seed_record '[]' '{"TOKEN": "****"}'
 
-    subrubric "unsupplied: dies named before any dispatch"
+    subrubric "unsupplied: the build completes and forwards nothing for it"
     unset TOKEN
-    run _build reconfigure
-    [ "$status" -ne 0 ]
-    [[ "$output" == *"TOKEN"* ]]
+    _build reconfigure
+    [ -z "${TOKEN:-}" ]
 
     subrubric "resupplied: passes and forwards (no digest comparison exists)"
     export TOKEN=whatever-current

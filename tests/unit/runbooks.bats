@@ -15,6 +15,9 @@ setup() {
 
     export HOME="$CLOUDIFY_TMP/home"
     export CLOUDIFY_CREDENTIALS_DIR="$CLOUDIFY_TMP/creds"
+    # Remote steps need the remote sudo password (the run's needs check,
+    # ADR-047); empty means passwordless sudo, as the credentials file supplies it.
+    export CLOUDIFY_REMOTE_PWD=""
     mkdir -p "$HOME" "$CLOUDIFY_CREDENTIALS_DIR"
     export IVPS_CONFIG_DIR="$CLOUDIFY_TMP/ivps"
     mkdir -p "$IVPS_CONFIG_DIR"

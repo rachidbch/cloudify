@@ -564,9 +564,15 @@ function cloudify_needs_check() {
     tf=$(cloudify_needs_tokens_file)
     [[ -z "$tf" ]] || export SV_TOKENS_FILE="$tf"
 
-    local -a vault=() first=() refs=()
+    local -a vault=() first=() refs=() capture=()
     while IFS=$'\x1f' read -r name why optional supply path; do
-        [[ -n "$name" && -z "${!name:-}" ]] || continue
+        [[ -n "$name" ]] || continue
+        # A deployment input Cloudify is given (not read from the vault) is
+        # captured: a first supply, or a new value for a recorded one.
+        if [[ -n "${!name:-}" ]]; then
+            [[ "$supply" == working ]] || capture+=("$name")
+            continue
+        fi
         # A working secret set to empty is supplied: an empty sudo password
         # means passwordless sudo, as the router has always accepted.
         [[ "$supply" == working && -n "${!name+x}" ]] && continue
@@ -596,6 +602,17 @@ function cloudify_needs_check() {
             missing=(${_CLOUDIFY_NEEDS_STILL[@]+"${_CLOUDIFY_NEEDS_STILL[@]}"})
         fi
     fi
+    # First-supply inputs are asked for only once the vault reads are settled:
+    # a run that will refuse anyway never makes the user type.
+    if ((${#first[@]} && ${#missing[@]} == 0)) && _cloudify_needs_can_wait; then
+        local -a unanswered=()
+        local e
+        for e in "${first[@]}"; do
+            name="${e%%$'\x1f'*}"
+            if _cloudify_needs_prompt "$e"; then capture+=("$name"); else unanswered+=("$e"); fi
+        done
+        first=(${unanswered[@]+"${unanswered[@]}"})
+    fi
     missing+=(${first[@]+"${first[@]}"})
     if ((${#missing[@]})); then
         local block
@@ -605,7 +622,108 @@ function cloudify_needs_check() {
         exit 1
     fi
     rm -f "${spec:-}" "${errs:-}"
+    if ((${#capture[@]})); then
+        export CLOUDIFY_NEEDS_CAPTURE="${capture[*]}"
+    else
+        unset CLOUDIFY_NEEDS_CAPTURE
+    fi
     export CLOUDIFY_NEEDS_CHECKED=1
+    return 0
+}
+
+# _cloudify_needs_prompt <NAME\x1fwhy...> - a hidden prompt typed twice (three
+# tries); exports NAME on a match. Nothing typed is no answer.
+_cloudify_needs_prompt() {
+    local name why rest a b fd
+    IFS=$'\x1f' read -r name why rest <<< "$1"
+    exec {fd}<"${CLOUDIFY_GRANT_INPUT:-/dev/tty}" || return 1
+    printf 'cloudify %s needs %s - to %s\n' "$_CLOUDIFY_NEEDS_CMD" "$name" "${why:-(no reason declared)}" >&2
+    for _ in 1 2 3; do
+        printf '  %s (hidden, empty to skip): ' "$name" >&2
+        IFS= read -rs -u "$fd" a || a=""
+        printf '\n' >&2
+        [[ -n "$a" ]] || break
+        printf '  %s again: ' "$name" >&2
+        IFS= read -rs -u "$fd" b || b=""
+        printf '\n' >&2
+        if [[ "$a" == "$b" ]]; then
+            exec {fd}<&-
+            export "$name=$a"
+            return 0
+        fi
+        printf '  The two entries differ; type it again.\n' >&2
+    done
+    exec {fd}<&-
+    return 1
+}
+
+# The store commands a run without a terminal leaves to the owner, one
+# `app/flavor/dep\x1fNAME` per entry; printed by cloudify_needs_store_block.
+declare -ga _CLOUDIFY_NEEDS_STORE=()
+
+# _cloudify_needs_sv_args <path> <description> - the one `sv add` form Cloudify
+# uses: the value on stdin, an existing entry overwritten.
+_CLOUDIFY_NEEDS_SV_ADD="--value-stdin --force --no-prompt --tag cloudify --description"
+
+# cloudify_needs_capture <app> <flavor> <deployment> - store the inputs the
+# needs check was given (CLOUDIFY_NEEDS_CAPTURE) at their vault paths, once the
+# deployment is named and before the first side effect. With a terminal: one
+# `sudo sv add` per input, the value on stdin (the owner types the sudo and
+# vault passwords); a failed write stops the run, nothing changed. Without one:
+# the store commands are printed at the end of the run. The list is cleared,
+# so a step's child command never captures again.
+cloudify_needs_capture() {
+    local app="$1" flavor="$2" dep="$3" name path
+    [[ -n "${CLOUDIFY_NEEDS_CAPTURE:-}" ]] || return 0
+    local -a names
+    read -ra names <<< "$CLOUDIFY_NEEDS_CAPTURE"
+    unset CLOUDIFY_NEEDS_CAPTURE
+    [[ -n "$dep" ]] || return 0
+    if ! _cloudify_needs_can_wait; then
+        for name in "${names[@]}"; do _CLOUDIFY_NEEDS_STORE+=("$app/$flavor/$dep"$'\x1f'"$name"); done
+        return 0
+    fi
+    for name in "${names[@]}"; do
+        path="CLOUDIFY/$app/$flavor/$dep/$name"
+        msg "Storing $name in the vault at $path (sudo and the vault password are asked on the terminal)."
+        # shellcheck disable=SC2086 # the fixed option words split on purpose
+        printf '%s' "${!name}" | sudo sv add "$path" $_CLOUDIFY_NEEDS_SV_ADD "cloudify $app/$flavor/$dep" ||
+            die "Could not store $name in the vault at $path. Nothing was changed; a replay needs it stored."
+    done
+}
+
+# cloudify_needs_store_block - the end-of-run block of a run without a
+# terminal: the exact commands that store what it used (values by name only).
+cloudify_needs_store_block() {
+    ((${#_CLOUDIFY_NEEDS_STORE[@]})) || return 0
+    local e id name last=""
+    for e in "${_CLOUDIFY_NEEDS_STORE[@]}"; do
+        id="${e%%$'\x1f'*}"; name="${e#*$'\x1f'}"
+        if [[ "$id" != "$last" ]]; then
+            printf 'A replay of %s refuses until the owner stores these secrets in the vault, in a terminal with them set:\n' "$id"
+            last="$id"
+        fi
+        printf "  printf %%s \"\$%s\" | sudo sv add CLOUDIFY/%s/%s %s 'cloudify %s'\n" "$name" "$id" "$name" "$_CLOUDIFY_NEEDS_SV_ADD" "$id"
+    done
+}
+
+# cloudify_needs_vault_delete <app> <flavor> <deployment> <NAME>... - delete a
+# deployment's vault entries: with a terminal one `sudo sv delete` each (a
+# failure is reported, the rest go on); without one the commands are printed.
+cloudify_needs_vault_delete() {
+    local app="$1" flavor="$2" dep="$3" name path
+    shift 3
+    (($#)) || return 0
+    if ! _cloudify_needs_can_wait; then
+        printf 'The vault still holds the secrets of %s/%s/%s; the owner deletes them in a terminal:\n' "$app" "$flavor" "$dep"
+        for name in "$@"; do printf '  sudo sv delete CLOUDIFY/%s/%s/%s/%s --force\n' "$app" "$flavor" "$dep" "$name"; done
+        return 0
+    fi
+    for name in "$@"; do
+        path="CLOUDIFY/$app/$flavor/$dep/$name"
+        sudo sv delete "$path" --force ||
+            log_warn "delete: could not delete $path from the vault; the owner runs: sudo sv delete $path --force"
+    done
     return 0
 }
 

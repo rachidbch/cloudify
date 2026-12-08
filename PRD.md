@@ -809,8 +809,8 @@ Entries also carry the tag `cloudify` and a description naming the deployment, f
 
 Every securevault write and delete opens the vault, which needs the sudo password and the vault master password; agents never hold the master password.
 
-- **With a terminal**, Cloudify runs `sudo sv add <path> --force --tag cloudify --description ...` for each first-supply input after the needs check and before the first side effect, and the user types the passwords and the value.
-  `sv add` takes a value only as an argument or from a hidden prompt, so today the user types the value a second time; a securevault request asks for a value-on-stdin option so the value Cloudify already holds never appears in argv.
+- **With a terminal**, Cloudify runs `sudo sv add <path> --value-stdin --force --no-prompt --tag cloudify --description "cloudify <app>/<flavor>/<deployment>"` for each deployment input it was given (from the environment or the prompt, not from the vault), once the deployment is named and before the first side effect; the value goes on stdin, so it never appears in argv, and the user types only the sudo and vault passwords (securevault's value-on-stdin option, its ADR-013).
+  A failed write stops the run with nothing changed. For a bare command the name is minted just before the capture, so the path is known.
 - **Without a terminal**, the run goes ahead with the values from the environment and ends with a block listing the exact `sudo sv add` commands to run; until they are run, a replay of that deployment refuses for the missing secret.
 - Supplying a new value for a recorded input overwrites the entry the same way.
 - A secret generated on the target host is stored by the user with `cloudify deployment secret set <application>/<flavor>/<deployment> NAME`, which writes the entry and records the name as `****` on the deployment's records for the packages that declare it, so a replay asks for it.

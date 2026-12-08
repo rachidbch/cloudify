@@ -70,6 +70,10 @@ Commands:
                                                  Re-run a recorded run from its snapshot (a
                                                  --phase verify re-run is the drift check)
   deployment delete <app>/<flavor>/<name>       Remove a deployment's manifest and records
+                                                (and its vault entries)
+  deployment secret set <app>/<flavor>/<name> <NAME>
+                                                Store a host-generated secret in the vault
+                                                and record its name as ****
                                                  (reliance-checked; events and inputs stay)
   deployment sweep [--dry-run] [--retention-days N]
                                                  Sweep orphaned instance records (keyed to
@@ -245,8 +249,11 @@ The needs are computed once for the whole run, from each step's command word and
 **The needs check.** Every run checks its needs once, before its first side effect: a runbook after the preflight and before the manifest is written, a bare command before its deployment name is allocated (child commands of a checked run do not check again).
 A name already in the environment is used as is (a working secret set to empty counts, since an empty sudo password means passwordless sudo).
 Each missing working or recorded secret is read with one `secretspec get NAME --provider securevault://grants`, through a per-run 0600 spec whose entries `ref` the vault path; grant tokens come from `SV_TOKEN`, `SV_TOKENS` or Cloudify's token file `$XDG_RUNTIME_DIR/securevault/cloudify-tokens` (exported as `SV_TOKENS_FILE`).
-With a terminal, missing vault reads wait (default 600 s, `CLOUDIFY_GRANT_WAIT`) for a pasted `SV_TOKEN=...` line or a token-file update, and `q` aborts. Without one (or with `--no-input` / `CLOUDIFY_NO_INPUT=1`) the run refuses with a block naming each missing secret and why, secretspec's own message, the `sudo sv grant` lines and the exact re-run command; a missing required first-supply input says "set NAME and re-run" (prompting for it comes with capture).
+With a terminal, missing vault reads wait (default 600 s, `CLOUDIFY_GRANT_WAIT`) for a pasted `SV_TOKEN=...` line or a token-file update, and `q` aborts. Without one (or with `--no-input` / `CLOUDIFY_NO_INPUT=1`) the run refuses with a block naming each missing secret and why, secretspec's own message, the `sudo sv grant` lines and the exact re-run command; a missing required first-supply input says "set NAME and re-run". With a terminal, a missing required first-supply input is asked for instead, hidden and typed twice (empty skips it).
 A `verify` or `uninstall` is never refused for a secret it does not use. The old check that refused any run whose recorded secrets were not all in the environment is gone.
+
+**Capture.** A deployment input the run was given - from the environment or the prompt, never one read from the vault - is stored at `CLOUDIFY/<app>/<flavor>/<deployment>/<NAME>` once the deployment is named and before the first side effect, so a replay finds it: with a terminal, one `printf %s "$NAME" | sudo sv add <path> --value-stdin --force --no-prompt --tag cloudify --description ...` each (the value on stdin, never in argv; you type the sudo and vault passwords; a new value overwrites the entry; a failed write stops the run with nothing changed). Without a terminal the run goes ahead and ends with those exact commands, by variable name; until they are run, a replay refuses for the missing entry. `cloudify deployment delete` deletes the entries named by the deployment's `****` records (printing the `sudo sv delete` commands without a terminal).
+A secret generated on the target host (a password an installer printed, say) is stored with `cloudify deployment secret set <app>/<flavor>/<name> <NAME>`: the value from the environment or a hidden prompt typed twice goes to the vault the same way, and every record of a package that declares the name secret (NAME, or the package variables the runbook map feeds from it) records it as `****` through a `secret-set` event, so a replay asks the vault for it. A name no package of the deployment declares is refused before any write.
 
 **Reserved names.** `CLOUDIFY_REMOTE_USER`, `CLOUDIFY_REMOTE_PWD`, `DEBUG`,
 `CLOUDIFY_BOOTSTRAP_URL`, `CLOUDIFY_UPDATE_DELAY`, `CLOUDIFY_FORCE`,

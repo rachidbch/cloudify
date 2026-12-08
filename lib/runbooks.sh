@@ -1324,6 +1324,8 @@ function cloudify_deployment_run() {
     cloudify_needs_check "app run ${app:-$ref}${flavor:+/$flavor} --name $name" \
         "${app:-$CLOUDIFY_APPLICATION}" "${flavor:-$CLOUDIFY_FLAVOR}" "$name" "$_nmap" "$_nrec" "$_nsteps"
     rm -f "$_nsteps" "$_nrec"
+    # Capture before the first side effect: the deployment is named here.
+    cloudify_needs_capture "${app:-$CLOUDIFY_APPLICATION}" "${flavor:-$CLOUDIFY_FLAVOR}" "$name"
 
     # The manifest exists before the first mutating step, under its own lock.
     if ((manifest)); then

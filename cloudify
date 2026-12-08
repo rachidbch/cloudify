@@ -51,6 +51,9 @@ function usage() {
         cloudify deployment replay <id> [--at <run>] [--runbook <path>] [--target name=addr]...
                                                        re-run a recorded run (--at: path, basename or timestamp prefix;
                                                        default: newest; --dry-run: plan only)
+        cloudify deployment secret set <app>/<flavor>/<name> <NAME>
+                                                       store a host-generated secret in the vault and record
+                                                       its name (value from the environment or a hidden prompt)
         cloudify node use <node>                       print export command (active node)
         cloudify --no-defaults install <pkg>            install only basics + <pkg> (skip @default)
         cloudify --no-defaults --on <host> install <pkg>  minimal install on remote host
@@ -421,6 +424,11 @@ function _cloudify_dispatch() {
             # under a name minted seconds ago and die).
             [[ "$_minted" == true ]] && export CLOUDIFY_DEPLOYMENT_SYNTHESIZED=true
         fi
+    fi
+    # Capture the deployment inputs the needs check was given (ADR-047), now
+    # that the name is known and before any recipe runs.
+    if [[ "${CLOUDIFY_APPLICATION:-}" == "$_DIRECT_APP" && -n "${CLOUDIFY_DEPLOYMENT_NAME:-}" ]]; then
+        cloudify_needs_capture "$_DIRECT_APP" "$_DIRECT_FLAVOR" "$CLOUDIFY_DEPLOYMENT_NAME"
     fi
 
     # Map each ssh host back to the target triple the resolver produced for it
@@ -827,6 +835,12 @@ function main() {
                 unset)
                     shift
                     cloudify_deployment_unset "$@"
+                    ;;
+                secret)
+                    shift
+                    [[ "${1:-}" == set ]] || die "Usage: cloudify deployment secret set <app>/<flavor>/<name> <NAME>"
+                    shift
+                    cloudify_deployment_secret_set "$@"
                     ;;
                 migrate)
                     shift

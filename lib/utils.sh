@@ -92,6 +92,10 @@ function cleanup() {
         return 0
     fi
 
+    # A run without a terminal ends with the vault store commands it owes
+    # (ADR-047): printed once, by the owning process, success or failure.
+    declare -F cloudify_needs_store_block >/dev/null && cloudify_needs_store_block >&2
+
     # Remove any dispatch context still on disk BEFORE the DEBUG return below:
     # these files carry resolved values, so a DEBUG run must not be the one run
     # that leaves them behind. The wait loop removes each context it can; this is

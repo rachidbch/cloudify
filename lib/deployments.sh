@@ -12,6 +12,11 @@ _CLOUDIFY_DEPLOYMENTS_LOADED=1
 # Deployment-store var read/write helpers live in lib/vars.sh.
 # shellcheck source=/dev/null
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/vars.sh"
+# Deleting a deployment deletes its vault entries (ADR-047).
+if [[ -z "${_CLOUDIFY_NEEDS_LOADED:-}" ]]; then
+    # shellcheck source=/dev/null
+    source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/needs.sh"
+fi
 
 CLOUDIFY_DEPLOYMENTS_DIR="${CLOUDIFY_CREDENTIALS_DIR:-$HOME/.config/cloudify}/deployments"
 
@@ -585,14 +590,12 @@ cloudify_deployment_unset() {
 # One event-backed transition: the named values lose the caller pin
 # (source -> applied); the value text itself is untouched.
 _cloudify_deployment_unset_record() {
-    local rec="$1" app="$2" flavor="$3" name="$4" pkg="$5" inst="$6"
-    local node="$7" ninst="$8" commit="$9" dev="${10}"
+    local rec="$1"
+    local -a ids=("${@:2:9}")
     shift 10
     local -a names=("$@")
-    local joined="" n
+    local joined="" n names_json next values
     for n in "${names[@]}"; do joined+="${joined:+, }$n"; done
-
-    local names_json next values
     names_json=$(printf '%s\n' "${names[@]}" | jq -R . | jq -s .)
     # The unset removes the forced bit only: the recorded value text stays
     # exactly what the machine holds.
@@ -601,7 +604,18 @@ _cloudify_deployment_unset_record() {
     values=$(jq --argjson names "$names_json" '
         with_entries(select(.key as $k | $names | index($k) != null))' \
         <(jq -c 'del(.schema_version, .target, .revision, .version, .user_forced, .failed)' "$rec")) || return 1
+    _cloudify_deployment_record_transition "$rec" "${ids[@]}" unset \
+        "unset $joined: caller pin(s) released" "$next" "$values"
+}
 
+# _cloudify_deployment_record_transition <record> <app> <flavor> <name> <pkg>
+#   <instance> <node> <inst> <commit> <dev> <kind> <summary> <next> <values>
+# One event-backed, phase-less record transition (unset, secret-set): the
+# event carries <values> (recorded forms only) and the record becomes <next>.
+_cloudify_deployment_record_transition() {
+    local rec="$1" app="$2" flavor="$3" name="$4" pkg="$5" inst="$6"
+    local node="$7" ninst="$8" commit="$9" dev="${10}" kind="${11}" summary="${12}"
+    local next="${13}" values="${14}"
     local ev ev_file next_file
     ev=$(jq -cn \
         --arg tool_version "$(cloudify_state_writer_identity | jq -r .tool_version)" \
@@ -611,22 +625,23 @@ _cloudify_deployment_unset_record() {
         --arg host "${node}${ninst:+:$ninst}" \
         --arg host_key "$(cloudify_state_host_key_of "$node" "$ninst")" \
         --arg pkg "$pkg" --arg inst "$inst" \
+        --arg kind "$kind" \
         --argjson values "$values" \
-        --arg summary "unset $joined: caller pin(s) released" \
+        --arg summary "$summary" \
         --arg now "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" \
         '{schema_version: 1, tool: "cloudify", tool_version: $tool_version, writer: $writer,
-          at: $now, run_id: null, step_id: "unset",
+          at: $now, run_id: null, step_id: $kind,
           application: $app, flavor: $flavor, deployment: $name,
           application_commit: (if $commit == "" then null else $commit end),
           subject: {kind: "package", host: $host, host_key: $host_key,
                     package: $pkg, package_instance: $inst},
-          phase: null, command_kind: "unset", values: $values,
+          phase: null, command_kind: $kind, values: $values,
           outcome: {exit_status: 0, summary: $summary}}
         | . + (if $dev then {development_override: true} else {} end)') || return 1
 
     mkdir -p "$(dirname "$rec")"
-    ev_file=$(mktemp "$(dirname "$rec")/.unset-ev-XXXXXX") || return 1
-    next_file=$(mktemp "$(dirname "$rec")/.unset-next-XXXXXX") || { rm -f "$ev_file"; return 1; }
+    ev_file=$(mktemp "$(dirname "$rec")/.$kind-ev-XXXXXX") || return 1
+    next_file=$(mktemp "$(dirname "$rec")/.$kind-next-XXXXXX") || { rm -f "$ev_file"; return 1; }
     chmod 600 "$ev_file" "$next_file" 2>/dev/null || true
     printf '%s\n' "$ev" > "$ev_file"
     printf '%s\n' "$next" > "$next_file"
@@ -635,6 +650,93 @@ _cloudify_deployment_unset_record() {
         return 1
     }
     rm -f "$ev_file" "$next_file"
+    return 0
+}
+
+# cloudify_deployment_secret_set <app>/<flavor>/<name> <NAME> - store a secret
+# generated on the target host (ADR-047): the value comes from the environment
+# or a hidden prompt typed twice, goes to the vault at
+# CLOUDIFY/<app>/<flavor>/<name>/<NAME> (value on stdin; printed as a command
+# without a terminal), and the name is recorded as **** - one secret-set event
+# per record - on every record of a package that declares it secret, so a
+# replay asks the vault for it. NAME is a runbook input or, through the
+# runbook map, the package variables it feeds; it may also be the package
+# variable itself. Refused before any write when no record's package declares it.
+cloudify_deployment_secret_set() {
+    local id="${1:-}" var="${2:-}"
+    [[ "$id" =~ ^[^/]+/[^/]+/[^/]+$ && "$var" =~ ^[A-Z_][A-Z0-9_]*$ ]] ||
+        die "Usage: cloudify deployment secret set <app>/<flavor>/<name> <NAME>"
+    local app flavor name
+    IFS='/' read -r app flavor name <<< "$id"
+    cloudify_manifest_exists "$app" "$flavor" "$name" ||
+        die "secret set: no manifest for $app/$flavor/$name."
+
+    # The package variables NAME stands for: itself, and those the runbook map
+    # feeds from it.
+    local -A pvars=(["$var"]=1)
+    local rb map pair
+    if [[ "$app" != "$_DIRECT_APP" ]] && rb=$(cloudify_runbook_find_app "$app" "$flavor" 2>/dev/null); then
+        map=$(cloudify_needs_runbook_map "$rb") || exit 1
+        local -a _pairs=()
+        IFS=',' read -ra _pairs <<< "$map" || true
+        for pair in ${_pairs[@]+"${_pairs[@]}"}; do
+            [[ "${pair#*=}" == "$var" ]] && pvars[${pair%%=*}]=1
+        done
+    fi
+
+    # Every record to mark: `node\tinstance\trecord\tpkg\tpkg-instance\tVARS`.
+    local bf bline rest node instance root rec pkg pinst decls dname hits plan=""
+    bf=$(cloudify_manifest_bindings "$app" "$flavor" "$name") ||
+        die "secret set: no hosts bound to $app/$flavor/$name."
+    while IFS= read -r bline; do
+        [[ -n "$bline" ]] || continue
+        rest="${bline#*$'\t'}"; rest="${rest#*$'\t'}"
+        node="${rest%%$'\t'*}"; rest="${rest#*$'\t'}"
+        instance="${rest%%$'\t'*}"
+        [[ -n "$node" ]] || continue
+        root=$(cloudify_state_inventory_root "$node" "$instance") || exit 1
+        while IFS= read -r rec; do
+            [[ -f "$rec" ]] || continue
+            pkg="$(basename "$(dirname "$(dirname "$rec")")")"
+            pinst="$(basename "$(dirname "$rec")")"
+            decls=$(cloudify_vars_secret_decls "$pkg") || exit 1
+            hits=""
+            while IFS=$'\x1f' read -r dname _; do
+                [[ -n "$dname" && -n "${pvars[$dname]:-}" ]] && hits+="${hits:+ }$dname"
+            done <<< "$decls"
+            [[ -n "$hits" ]] && plan+="$node"$'\t'"$instance"$'\t'"$rec"$'\t'"$pkg"$'\t'"$pinst"$'\t'"$hits"$'\n'
+        done < <(find "$root/$app/$flavor/$name/packages" -mindepth 3 -maxdepth 3 -name state.json 2>/dev/null | sort)
+    done <<< "$bf"
+    [[ -n "$plan" ]] ||
+        die "secret set: no package of $app/$flavor/$name declares $var as a secret; nothing was written."
+
+    # The value: environment, else a hidden prompt typed twice.
+    export _CLOUDIFY_NEEDS_CMD="deployment secret set $id $var"
+    if [[ -z "${!var:-}" ]]; then
+        { _cloudify_needs_can_wait && _cloudify_needs_prompt "$var"$'\x1f'"store it for $app/$flavor/$name"; } ||
+            die "secret set: no value for $var - set $var and re-run (or run it in a terminal to type it)."
+    fi
+    # The vault first: a failed write stops before any record changes.
+    export CLOUDIFY_NEEDS_CAPTURE="$var"
+    cloudify_needs_capture "$app" "$flavor" "$name"
+
+    local commit dev line vars_json next values
+    commit=$(cloudify_manifest_field "$app" "$flavor" "$name" application_commit) || commit=""
+    [[ "$commit" == "null" ]] && commit=""
+    dev=$(cloudify_manifest_field "$app" "$flavor" "$name" development_override) || dev=false
+    while IFS=$'\t' read -r node instance rec pkg pinst hits; do
+        [[ -n "$rec" ]] || continue
+        vars_json=$(tr ' ' '\n' <<< "$hits" | jq -R . | jq -sc .)
+        next=$(jq --argjson v "$vars_json" 'reduce $v[] as $k (.; .[$k] = "****")' "$rec") || exit 1
+        values=$(jq -cn --argjson v "$vars_json" 'reduce $v[] as $k ({}; .[$k] = "****")')
+        cloudify_state_host_lock "$node" "$instance"
+        _cloudify_deployment_record_transition "$rec" "$app" "$flavor" "$name" "$pkg" "$pinst" \
+            "$node" "$instance" "$commit" "$dev" secret-set \
+            "secret set ${hits// /, }: stored in the vault, recorded as ****" "$next" "$values" ||
+            { cloudify_state_host_unlock "$node" "$instance"; die "secret set: could not record $hits on $rec."; }
+        cloudify_state_host_unlock "$node" "$instance"
+        msg "secret set: $pkg ($node${instance:+:$instance}) records ${hits// /, } as ****."
+    done <<< "$plan"
     return 0
 }
 
@@ -683,6 +785,16 @@ function cloudify_deployment_delete() {
         die "delete: '$app/$flavor/$name' would leave a reliance: another deployment records the same physical installation(s) ($relied) - release or delete that deployment first."
     fi
 
+    # The vault entries go with the records: their names are the records'
+    # **** markers (ADR-047), read before the records are removed.
+    local -a secret_names=()
+    local sn
+    while IFS= read -r sn; do
+        [[ -n "$sn" ]] && secret_names+=("$sn")
+    done < <(for d in ${mine[@]+"${mine[@]}"}; do
+                cloudify_needs_recorded "${d%/"$app/$flavor/$name"}" "$app" "$flavor" "$name"
+            done | cut -f2 | sort -u)
+
     for d in ${mine[@]+"${mine[@]}"}; do
         rm -rf "$d"
         msg "delete: records removed ($d)"
@@ -697,6 +809,7 @@ function cloudify_deployment_delete() {
     rm -rf "$(cloudify_state_deployment_dir "$app" "$flavor" "$name")"
     msg "delete: manifest removed ($(cloudify_state_manifest_file "$app" "$flavor" "$name"))"
     msg "delete: the event log and the desired inputs stay."
+    cloudify_needs_vault_delete "$app" "$flavor" "$name" ${secret_names[@]+"${secret_names[@]}"}
     return 0
 }
 

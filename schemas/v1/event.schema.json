@@ -110,7 +110,7 @@
       "$ref": "#/$defs/subject"
     },
     "phase": {
-      "description": "Selected application phase, or null for a phase-less event (migrate-registry, unset, adopt) - no recipe phase ran.",
+      "description": "Selected application phase, or null for a phase-less event (migrate-registry, unset, secret-set, adopt) - no recipe phase ran.",
       "anyOf": [
         {
           "enum": [
@@ -137,6 +137,7 @@
         "human-gate",
         "migrate-registry",
         "unset",
+        "secret-set",
         "adopt"
       ]
     },
@@ -198,6 +199,29 @@
     }
   },
   "allOf": [
+    {
+      "$comment": "A secret-set event records that a name is now a secret held in the vault: its values are '****' markers only, never a value.",
+      "if": {
+        "properties": {
+          "command_kind": {
+            "const": "secret-set"
+          }
+        },
+        "required": [
+          "command_kind"
+        ]
+      },
+      "then": {
+        "properties": {
+          "values": {
+            "minProperties": 1,
+            "additionalProperties": {
+              "const": "****"
+            }
+          }
+        }
+      }
+    },
     {
       "if": {
         "properties": {
@@ -346,6 +370,7 @@
             "enum": [
               "migrate-registry",
               "unset",
+              "secret-set",
               "adopt"
             ]
           }
@@ -365,6 +390,7 @@
               "run",
               "human-gate",
               "unset",
+              "secret-set",
               "adopt"
             ]
           }

@@ -41,7 +41,7 @@ No resolved value and no automatic step output exists in a run record.
 `writer` holds `host`, `boot_id`, `pid`, and `process_start_ticks`.
 `interrupted` holds `at` and `reason` (`writer-process-gone`, `writer-boot-changed`).
 
-`event.schema.json`: `schema_version`, `event_id`, `at`, `tool`, `tool_version`, `writer`, `run_id`, `step_id`, `application`, `flavor`, `deployment`, `application_commit`, `subject`, `phase`, `command_kind`, `values`, `outcome`, `state`, an optional `development_override`, an optional `origin` (migrate-registry events only), and an optional `log_reference`.
+`event.schema.json`: `schema_version`, `event_id`, `at`, `tool`, `tool_version`, `writer`, `run_id`, `step_id`, `application`, `flavor`, `deployment`, `application_commit`, `subject`, `phase`, `command_kind`, `values`, `outcome`, `state`, an optional `development_override`, an optional `origin` (migrate-registry events only), and an optional `log_reference`. A `secret-set` event (`cloudify deployment secret set`, ADR-047) is phase-less and its `values` hold only `****` markers - the schema refuses any other value.
 `application_commit` null with an application tuple present requires `development_override: true`; `phase` is null only for `migrate-registry`, whose `origin` is `old-registry`.
 `writer` is `host`, `boot_id`, `pid`, `process_start_ticks` (machine, optional `kind: "machine"`; absence of kind means machine) or `kind: "operator"` + `name` (adoption: names who inferred, never which process ran).
 `subject` holds `kind` (`package` or `deployment`), `host`, `host_key`, `package`, and `package_instance`.

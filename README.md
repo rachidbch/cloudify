@@ -396,6 +396,7 @@ Taskfile.yml          Task runner definitions (task setup-container, task test, 
 lib/
   colors.sh           Terminal color setup
   containers.sh       Container operations via ivps (launch, delete, IP lookup)
+  ivps.sh             The one way Cloudify runs ivps: script mode, errors shown, refusal blocks relayed
   credentials.sh      System credential management: save, load, section-based prompting
   deployments.sh      Deployment-wide store: deployment CRUD (ADR-011)
   registry.sh         Legacy registry storage, read-only: records are no longer

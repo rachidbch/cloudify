@@ -1,5 +1,11 @@
 # Cloudify — Session History
 
+## 2026-12-08 — S3 step 8: every ivps call goes through one wrapper
+
+- New `lib/ivps.sh`: `cloudify_ivps` runs ivps in script mode (`IVPS_NO_INPUT=1`), exports Cloudify's grant token file (`SV_TOKENS_FILE`) so one pasted grant serves both tools, passes stdout and the exit status through, and relays stderr live. When ivps refuses for a missing secret, the block is printed as ivps wrote it, except that its re-run lines (`ivps ...`, `SV_TOKEN=<token> ivps ...`) become the Cloudify command the user typed (`_CLOUDIFY_ARGV`); without a recorded command line the block is untouched. `cloudify_ivps_probe` is for questions whose "no" is an expected answer (is this a node, a known host): ordinary errors stay quiet, a refusal block is always relayed.
+- Replaced the direct calls in `lib/containers.sh` (launch, delete, ip), `lib/deployments.sh` and `lib/targets.sh` (`list`, which no longer drops its error output), `lib/registry.sh` and `lib/targets.sh` (`node path` probes), `lib/state.sh` (`node path`, and the best-effort `node show` as a probe). A test greps every module so a new direct call fails it.
+- Two bugs found by the new tests before they went green: the refusal header line itself matched the re-run pattern (fixed: the header is printed and skipped), and `$!` after a process substitution is unbound under `set -u` on the test host (fixed: stderr goes through a pipe instead, which also keeps it live). Tests: `tests/unit/ivps-run.bats` 5/5.
+
 ## 2026-12-08 — S3 step 7 (rest): the credentials file is retired
 
 - **Rachid's rulings**: non-secrets belong in a config file, secrets in the vault; every credentials-file secret is a working secret (the owner's, never captured), so the restic repository password is an owner-level working secret and the local sudo password is an optional vault read.

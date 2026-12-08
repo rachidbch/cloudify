@@ -9,6 +9,12 @@
 [[ -n "${_CLOUDIFY_DEPLOYMENTS_LOADED:-}" ]] && return 0
 _CLOUDIFY_DEPLOYMENTS_LOADED=1
 
+# How Cloudify runs ivps: script mode, errors shown, refusals relayed (ADR-047).
+if [[ -z "${_CLOUDIFY_IVPS_LOADED:-}" ]]; then
+    # shellcheck source=/dev/null
+    source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ivps.sh"
+fi
+
 # Deployment-store var read/write helpers live in lib/vars.sh.
 # shellcheck source=/dev/null
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/vars.sh"
@@ -833,7 +839,7 @@ function cloudify_deployment_sweep() {
 
     # (a) The live list, or nothing: an incomplete inventory never sweeps.
     local listed
-    listed=$(ivps list 2>/dev/null) ||
+    listed=$(cloudify_ivps list) ||
         die "deployment sweep: 'ivps list' failed - never sweep a blind inventory."
     local timedout
     timedout=$(awk '$1 !~ /:/ && $2 == "TIMEOUT" { print $1 }' <<<"$listed")

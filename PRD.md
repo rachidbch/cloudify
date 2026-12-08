@@ -823,6 +823,8 @@ Each machine has its own vault and copying between machines is manual; a replay 
 Cloudify always runs ivps in script mode (`IVPS_NO_INPUT=1`).
 When ivps refuses for a missing secret, Cloudify prints its block as is, replaces ivps's re-run line with Cloudify's own, and stops; no ivps call hides its error output.
 
+One module (`lib/ivps.sh`) is the only place that runs ivps; it also hands ivps Cloudify's grant token file, so one pasted grant serves both tools. Questions whose "no" is an expected answer (is this a node, a known host) use a quiet probe: ordinary errors stay quiet, a refusal block is always shown. A test fails any module that calls ivps directly.
+
 ### What stays and what goes
 
 - `@base64:` stays as a way to write a multi-line value on one line in a defaults file; it is an encoding, not a secret backend. `@@` still escapes a leading `@`.

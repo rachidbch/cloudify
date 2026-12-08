@@ -56,6 +56,12 @@ set -Eeuo pipefail
 [[ -n "${_CLOUDIFY_STATE_LOADED:-}" ]] && return 0
 _CLOUDIFY_STATE_LOADED=1
 
+# How Cloudify runs ivps: script mode, errors shown, refusals relayed (ADR-047).
+if [[ -z "${_CLOUDIFY_IVPS_LOADED:-}" ]]; then
+    # shellcheck source=/dev/null
+    source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ivps.sh"
+fi
+
 # shellcheck source=/dev/null
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/vars.sh"
 
@@ -350,7 +356,7 @@ function cloudify_state_inventory_root() {
     command -v ivps >/dev/null 2>&1 ||
         die "inventory: 'ivps' is required to resolve the node path (the local-inventory prerequisite)."
     local d
-    d=$(ivps node path "$node${inst:+:$inst}") ||
+    d=$(cloudify_ivps node path "$node${inst:+:$inst}") ||
         die "inventory: the local ivps inventory cannot resolve '$node${inst:+:$inst}' (host unknown or node path failed)."
     [[ -n "$d" ]] || die "inventory: 'ivps node path $node${inst:+:$inst}' returned nothing."
     _CLOUDIFY_INV_ROOT_CACHE[$_cache_key]="$d/deployments"
@@ -429,7 +435,7 @@ function cloudify_state_host_baseline_init() {
     host_id=$(basename "$root")
     if [[ "$mode" == discovered ]]; then
         if command -v ivps >/dev/null 2>&1 && \
-            origin_json=$(ivps node show "${CLOUDIFY_BASELINE_TARGET:-$host_id}" --json 2>/dev/null); then
+            origin_json=$(cloudify_ivps_probe node show "${CLOUDIFY_BASELINE_TARGET:-$host_id}" --json); then
             : # engine-sourced facts captured below
         else
             origin_json="null"

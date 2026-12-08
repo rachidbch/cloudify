@@ -28,6 +28,12 @@ set -Eeuo pipefail
 [[ -n "${_CLOUDIFY_REGISTRY_LOADED:-}" ]] && return 0
 _CLOUDIFY_REGISTRY_LOADED=1
 
+# How Cloudify runs ivps: script mode, errors shown, refusals relayed (ADR-047).
+if [[ -z "${_CLOUDIFY_IVPS_LOADED:-}" ]]; then
+    # shellcheck source=/dev/null
+    source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ivps.sh"
+fi
+
 #== Internals ==
 
 # _cloudify_registry_fallback_root — plain-host bucket root (resolved at call
@@ -41,7 +47,7 @@ function _cloudify_registry_node_dir() {
     local node="${1:-}" dir
     [[ -n "$node" ]] || return 1
     command -v ivps >/dev/null 2>&1 || return 1
-    dir=$(ivps node path "$node" 2>/dev/null) || return 1
+    dir=$(cloudify_ivps_probe node path "$node") || return 1
     [[ -n "$dir" ]] || return 1
     printf '%s\n' "$dir"
 }

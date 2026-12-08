@@ -13,6 +13,12 @@ set -Eeuo pipefail
 [[ -n "${_CLOUDIFY_TARGETS_LOADED:-}" ]] && return 0
 _CLOUDIFY_TARGETS_LOADED=1
 
+# How Cloudify runs ivps: script mode, errors shown, refusals relayed (ADR-047).
+if [[ -z "${_CLOUDIFY_IVPS_LOADED:-}" ]]; then
+    # shellcheck source=/dev/null
+    source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ivps.sh"
+fi
+
 #== ivps inventory probes (thin wrappers so tests can stub `ivps`) ==
 
 # _cloudify_target_ivps_config — path to the ivps config file
@@ -25,7 +31,7 @@ function _cloudify_target_node_exists() {
     local node="${1:-}"
     [[ -n "$node" ]] || return 1
     command -v ivps >/dev/null 2>&1 || return 1
-    ivps node path "$node" >/dev/null 2>&1
+    cloudify_ivps_probe node path "$node" >/dev/null
 }
 
 # _cloudify_target_ivps_list [refresh] — the `ivps list` inventory table, fetched
@@ -36,7 +42,7 @@ function _cloudify_target_ivps_list() {
     if [[ "${1:-}" == refresh || -z "${_CLOUDIFY_TARGET_INV_READY:-}" ]]; then
         _CLOUDIFY_TARGET_INV_READY=1
         _CLOUDIFY_TARGET_INV_RC=1
-        if command -v ivps >/dev/null 2>&1 && _CLOUDIFY_TARGET_INV=$(ivps list 2>/dev/null); then
+        if command -v ivps >/dev/null 2>&1 && _CLOUDIFY_TARGET_INV=$(cloudify_ivps list); then
             _CLOUDIFY_TARGET_INV_RC=0
         else
             _CLOUDIFY_TARGET_INV=""

@@ -16,10 +16,7 @@ function usage() {
         cloudify --version                              print the version (strict semver, VERSION file)
         cloudify --needed-secrets <command> [--json]    the secrets that command needs, why, and the grant line (contacts nothing)
         cloudify --no-input ...                         never prompt or wait for a grant; a missing secret refuses
-        cloudify init                                   Full setup: PATH, tools, credentials (once per machine)
-        cloudify credentials|c                          Set all credentials interactively
-        cloudify credentials <section>                  Set specific credentials (remote, local, github, gitlab)
-        cloudify credentials --check                    Check credential status
+        cloudify init                                   Full setup: PATH, tools (once per machine)
         cloudify packages|pkgs                          list installable packages
         cloudify packages|pkgs default                  list default packages
         cloudify add | a <pkg>                          install package on local machine
@@ -105,9 +102,7 @@ export CLOUDIFY_INIT_COOKIE="$CLOUDIFY_DIR/.initialized"
 : "${CLOUDIFY_FORCE_UPDATE:=false}" && export CLOUDIFY_FORCE_UPDATE
 export CLOUDIFY_DEFAULT_OS="ubuntu"
 : "${CLOUDIFY_DEFAULT_OS_VERSION:=LTS}" && export CLOUDIFY_DEFAULT_OS_VERSION
-: "${CLOUDIFY_SKIPCREDENTIALS:=false}" && export CLOUDIFY_SKIPCREDENTIALS
 : "${CLOUDIFY_CREDENTIALS_DIR:="${XDG_CONFIG_HOME:-$HOME/.config}/cloudify"}" && export CLOUDIFY_CREDENTIALS_DIR
-: "${CLOUDIFY_CREDENTIALS_FILE:="$CLOUDIFY_CREDENTIALS_DIR/credentials"}" && export CLOUDIFY_CREDENTIALS_FILE
 
 #== DEBUG STATE
 : "${CLOUDIFY_LOG_LEVEL:=INFO}" && export CLOUDIFY_LOG_LEVEL
@@ -132,7 +127,7 @@ source "$CLOUDIFY_SCRIPT_DIR/lib/utils.sh"
 source "$CLOUDIFY_SCRIPT_DIR/lib/colors.sh"
 source "$CLOUDIFY_SCRIPT_DIR/lib/os.sh"
 source "$CLOUDIFY_SCRIPT_DIR/lib/package-api.sh"
-source "$CLOUDIFY_SCRIPT_DIR/lib/credentials.sh"
+source "$CLOUDIFY_SCRIPT_DIR/lib/config.sh"
 source "$CLOUDIFY_SCRIPT_DIR/lib/pkg-config.sh"
 source "$CLOUDIFY_SCRIPT_DIR/lib/vars.sh"
 source "$CLOUDIFY_SCRIPT_DIR/lib/shadow.sh"
@@ -229,10 +224,13 @@ function _cloudify_note_bg() {
     _CLOUDIFY_BG_CONTEXT[$pid]="$context"
 }
 
-# Guard: ensure remote credentials are set before remote operations
+# Guard: ensure the remote sudo password is supplied before remote operations.
+# <word> (shell, exec) runs the needs check for a command that has no package
+# (environment, then the vault; ADR-047); a dispatch has checked already.
 function _cloudify_require_remote_creds() {
+    [[ -z "${1:-}" ]] || cloudify_needs_simple_check "$1"
     if [[ -z "${CLOUDIFY_REMOTE_PWD+x}" ]]; then
-        die "CLOUDIFY_REMOTE_PWD is not set. Run 'cloudify credentials' to set remote credentials."
+        die "CLOUDIFY_REMOTE_PWD is not set. Set it in the environment, or store it in the vault: printf %s \"\$PASSWORD\" | sudo sv add CLOUDIFY/credentials/CLOUDIFY_REMOTE_PWD --value-stdin"
     fi
     if [[ -z "${CLOUDIFY_REMOTE_USER:-}" ]]; then
         CLOUDIFY_REMOTE_USER="$(whoami)"
@@ -547,11 +545,9 @@ function main() {
     export _CLOUDIFY_CMDLINE="$*"
     cloudify_init_log
 
-    # Load credentials from XDG config file (before any cred checks)
-    $CLOUDIFY_SKIPCREDENTIALS || cloudify_credentials_load
-
-    # Map local password to unified variable (for cloudify_hostnames localhost)
-    : "${CLOUDIFY_HOSTPWD:="${CLOUDIFY_LOCAL_PWD:-}"}" && export CLOUDIFY_HOSTPWD
+    # Non-secret settings (remote user, git user names) from the config file;
+    # secrets come from the environment, then the vault (the needs check).
+    cloudify_config_load
 
     local hosts=""
     local packages=""
@@ -619,14 +615,13 @@ function main() {
             # shellcheck source=/dev/null
             if ! source "$CLOUDIFY_DIR"/pkg/askpassstars/present.sh 2>/dev/null; then
                 SKIPDONEMESSAGE=true cloudify_install_package askpassstars
-                $CLOUDIFY_SKIPCREDENTIALS || cloudify credentials
             fi
             touch "$CLOUDIFY_INIT_COOKIE"
             break
             ;;
         hosts | hst)
             shift
-            CLOUDIFY_SKIPCREDENTIALS=true cloudify_init_paths
+            cloudify_init_paths
             if [[ -z "${1-}" || "${1-}" == "@all" ]]; then
                 cloudify_list_hosts_by_tags
             else
@@ -636,7 +631,7 @@ function main() {
             ;;
         packages | pkg)
             shift
-            CLOUDIFY_SKIPCREDENTIALS=true cloudify_init_paths
+            cloudify_init_paths
             if [[ "${1-}" == "show" ]]; then
                 shift && cloudify_print_package_recipe "$@"
             elif [[ -z "${1-}" || "${1-}" == "@all" ]]; then
@@ -663,7 +658,7 @@ function main() {
             break
             ;;
         shell | sh)
-            _cloudify_require_remote_creds
+            _cloudify_require_remote_creds shell
             [[ -z "${2:-}" ]] && die "Missing host"
             shift
             local host="$1"
@@ -696,28 +691,13 @@ function main() {
                 # =Note= Intentional command execution via 'execute' subcommand
                 bash -c "$*"
             else
-                _cloudify_require_remote_creds
+                _cloudify_require_remote_creds exec
                 cloudify_remote_sync "$host" exec localhost "\"$*\""
             fi
             break
             ;;
         credentials | crd)
-            case "${2:-}" in
-                --check)
-                    cloudify_credentials_load
-                    cloudify_credentials_check
-                    ;;
-                remote | local | github | gitlab)
-                    cloudify_credentials_setup "$2"
-                    ;;
-                "")
-                    cloudify_credentials_setup
-                    ;;
-                *)
-                    die "Unknown credentials subcommand: $2"
-                    ;;
-            esac
-            break
+            die "cloudify credentials is retired (ADR-047). Secrets come from the environment, then the vault: printf %s \"\$VALUE\" | sudo sv add CLOUDIFY/credentials/<NAME> --value-stdin. The user names go in $(cloudify_config_file) as NAME=value lines."
             ;;
         info | host)
             shift && cloudify_info "$@"

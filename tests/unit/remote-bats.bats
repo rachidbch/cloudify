@@ -11,6 +11,7 @@ setup() {
     cp tests/remote-bats.sh "$repo/tests/remote-bats.sh"
     printf '9.8.7\n' > "$repo/VERSION"
     printf '#!/bin/bash\n' > "$repo/cloudify"
+    printf 'commands: {}\n' > "$repo/secret-needs.yaml"   # the runner streams it with the tree
     export RUNNER="$repo/tests/remote-bats.sh"
     export CLOUDIFY_TEST_TARGET=fixture-target
     REAL_TAR=$(command -v tar)

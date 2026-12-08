@@ -830,7 +830,7 @@ When ivps refuses for a missing secret, Cloudify prints its block as is, replace
 - The unused `value.<NAME>.digest` line in the dispatch context is deleted.
 - The all-or-nothing check that refused a run when any recorded secret was missing from the environment is deleted; the needs check replaces it.
 - Run snapshots carry `****` for secrets like records do; a replay from a snapshot takes secrets from the environment or the vault.
-- The plain-text credentials file is retired: its values move into the vault by hand, once, and the file is deleted, as ivps retired its own secrets file.
+- The plain-text credentials file is retired: its secrets move into the vault by hand, once, and the file is deleted, as ivps retired its own secrets file. The settings that are not secrets (the remote user name, the GitHub and GitLab user names) live in `~/.config/cloudify/config`, read as data, never evaluated; a caller's value wins. `cloudify credentials` stays only as a message saying where the parts went. Every credentials-file entry is a working secret (the owner's, never captured): the sudo passwords, the git tokens, the rclone keys and the restic repository password; the local sudo password is an optional read, used only for local install, configure and uninstall (Rachid, 2026-12-08).
 - The dispatch context file still carries plaintext values (mode 0600, swept on exit), because the target process needs them, and the remote payload keeps its export names, order and bytes.
 
 ### History

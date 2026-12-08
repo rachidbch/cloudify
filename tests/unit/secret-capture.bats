@@ -61,6 +61,7 @@ printf '%s/nodes/%s\n' "$IVPS_CONFIG_DIR" "${3/://}"
 STUB
     chmod +x "$s"/*
     export PATH="$s:$PATH"
+    export CLOUDIFY_LOCAL_PWD=""   # supplied: the optional local sudo read stays out of these tests
     STEPS="$CLOUDIFY_TMP/steps"
     REC="$CLOUDIFY_TMP/recorded"
     : > "$REC"

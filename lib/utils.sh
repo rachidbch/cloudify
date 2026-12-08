@@ -349,7 +349,9 @@ function cloudify_get_password() {
     [[ -z $pwd_var_name ]] && die "cloudify_get_password function called with no argument"
     [[ $pwd_var_name == *\ * ]] && die "cloudify_get_password function called with argument containing a space"
     # Use printf -v to set variables in caller's scope (declare is local to function)
-    printf -v "$pwd_var_name" '%s' "${CLOUDIFY_HOSTPWD:-}"
+    # The remote payload sets CLOUDIFY_HOSTPWD; on this machine the owner's local
+    # sudo password (environment or vault, ADR-047) is the fallback.
+    printf -v "$pwd_var_name" '%s' "${CLOUDIFY_HOSTPWD:-${CLOUDIFY_LOCAL_PWD:-}}"
     [[ -z "$user_var_name" ]] || printf -v "$user_var_name" '%s' "$(whoami)"
     [[ -z "$host_var_name" ]] || printf -v "$host_var_name" '%s' "$(hostname)"
 }

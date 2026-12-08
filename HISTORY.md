@@ -1,5 +1,14 @@
 # Cloudify — Session History
 
+## 2026-12-08 — S3 step 7 (rest): the credentials file is retired
+
+- **Rachid's rulings**: non-secrets belong in a config file, secrets in the vault; every credentials-file secret is a working secret (the owner's, never captured), so the restic repository password is an owner-level working secret and the local sudo password is an optional vault read.
+- **Config file**: new `lib/config.sh`. `~/.config/cloudify/config` holds `CLOUDIFY_REMOTE_USER`, `CLOUDIFY_GITHUBUSER`, `CLOUDIFY_GITLABUSER` as `NAME=value` lines, read as data (never evaluated, other names refused with file and line), a caller's value winning even when empty. The remote user still defaults to the login name.
+- **Retired**: `lib/credentials.sh`, its test file and the interactive setup. `cloudify credentials` now only prints where its parts went; a leftover `credentials` file is never read and is warned about. `cloudify init` no longer prompts. The integration runner no longer reads the file: export `CLOUDIFY_GITHUB_READONLY_TOKEN` to test affine against the private repo.
+- **Working secrets**: `shell` and remote `exec` run the needs check for the remote sudo password before connecting (the old guard only failed when it was unset). The optional local sudo password (`CLOUDIFY_LOCAL_PWD`) is declared for local install, configure and uninstall; it reaches sudo through `cloudify_get_password`, which falls back to it when no host password is set. Existing needs tests now export it empty so they stay vault-free.
+- **Found by the selector's picks**: (1) step 3's `secret-needs.yaml` tar member broke six `remote-bats.bats` transport tests, whose fake repo lacked the file; the step-3 selector had dropped that file as unable to fail. Fixture fixed (it now creates the file). (2) `results.bats` "declaration gate ... .version" fails on `pkg/todo.txt` (no `.version`; `.gitignore` lists `todo.txt`). It fails identically on the GREEN commit (af935c5), so it is not from this slice; left for Rachid.
+- **Left in place on purpose**: the payload still exports `CLOUDIFY_SKIPCREDENTIALS=true` (`lib/remote.sh` is on the fragile surface and the goldens pin the line); nothing reads it.
+
 ## 2026-12-08 — S3 step 7 (part): packages declare the working secrets they use
 
 - **Package working secrets**: a package declares the Cloudify-owned secrets it uses in `pkg/<pkg>/secret-needs.yaml` (the root file's format), read by the needs computation for the package and every dependency; they are working supplies (environment, then `CLOUDIFY/credentials/<NAME>`), never captured. Kept out of `.remote-vars.yaml` on purpose: declaring them there would make them per-deployment inputs and add a payload export line (the fragile surface).

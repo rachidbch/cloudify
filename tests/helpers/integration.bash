@@ -48,7 +48,6 @@ setup_integration_env() {
     source "$CLOUDIFY_SCRIPT_DIR/lib/utils.sh"
     source "$CLOUDIFY_SCRIPT_DIR/lib/os.sh"
     source "$CLOUDIFY_SCRIPT_DIR/lib/package-api.sh"
-    source "$CLOUDIFY_SCRIPT_DIR/lib/credentials.sh"
     source "$CLOUDIFY_SCRIPT_DIR/lib/shadow.sh"
     source "$CLOUDIFY_SCRIPT_DIR/lib/packages.sh"
 }

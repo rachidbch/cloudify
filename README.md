@@ -56,11 +56,7 @@ Actions:
 Commands:
   help                        Print usage help
   init                        Initialize cloudify (once per session)
-  credentials | c             Set all credentials interactively
-  credentials remote          Set remote credentials only
-  credentials github          Set GitHub credentials only
-  credentials gitlab          Set GitLab credentials only
-  credentials --check         Check credential status
+  credentials                 Retired: prints where its parts went (vault, config file)
   vars set <key> <value> [scope] [--stdin|--file <path>]  Set a var (scope: --global|--pkg <n>|--deployment <id>)
   vars show|list [--json]|delete <key> [scope]   Manage vars (masked unless --reveal)
   app run <application>[/<flavor>] [--name <name>]  Run the application's runbook (bare run: install then verify)
@@ -161,23 +157,19 @@ Run `cloudify packages` for the full list with tags.
 
 ## Configuration
 
-### Credentials
+### Credentials and settings
 
-System credentials are stored in `~/.config/cloudify/credentials` (XDG-compliant, `chmod 600`).
-
-Set interactively:
+There is no credentials file any more (ADR-047). Cloudify's own secrets - the sudo passwords, the git tokens, the backup keys - come from the environment, then the vault at `CLOUDIFY/credentials/<NAME>`; a run that needs one it cannot get refuses before changing anything (see "The needs check" below). The owner stores each once by hand:
 
 ```bash
-cloudify credentials          # all sections
-cloudify credentials remote   # CLOUDIFY_REMOTE_USER, CLOUDIFY_REMOTE_PWD
-cloudify credentials github   # CLOUDIFY_GITHUBUSER, CLOUDIFY_GITHUBPWD, CLOUDIFY_GITHUB_READONLY_TOKEN
-cloudify credentials gitlab   # CLOUDIFY_GITLABUSER, CLOUDIFY_GITLABPWD
-cloudify credentials --check  # status check
+printf %s "$VALUE" | sudo sv add CLOUDIFY/credentials/CLOUDIFY_REMOTE_PWD --value-stdin
 ```
+
+The settings that are not secrets - `CLOUDIFY_REMOTE_USER` (default: your login name), `CLOUDIFY_GITHUBUSER`, `CLOUDIFY_GITLABUSER` - go in `~/.config/cloudify/config`, one `NAME=value` per line (`#` comments). The file is read as data, never run; any other name is refused, naming the line. An exported variable wins over the file. A leftover `~/.config/cloudify/credentials` is never read; Cloudify warns about it until you move its values and delete it.
 
 Git auth on hosts: the git shadow (GIT_ASKPASS + url.insteadOf) needs a TOKEN - GitHub rejects passwords since 2021. Set `CLOUDIFY_GITHUB_READONLY_TOKEN` (fine-grained PAT, Contents: read-only) for clones; the shadow prefers it over the earlier `CLOUDIFY_GITHUBPWD` slot.
 
-Or export directly (overrides file):
+Or export directly (overrides the config file and the vault):
 
 ```bash
 export CLOUDIFY_REMOTE_USER=root
@@ -244,7 +236,7 @@ The needs are computed once for the whole run, from each step's command word and
 - a package secret counts only for the commands in its `needed_for`; through a runbook `map:` it becomes a need on the runbook input;
 - a deployment input the deployment has not recorded yet is a *first supply* (environment, then a prompt; optional when the declaration is neither required nor defaulted);
 - one it has recorded as `****` is a *replay supply* (environment, then the vault at `CLOUDIFY/<app>/<flavor>/<deployment>/<NAME>`), always required;
-- Cloudify's own *working secrets* are declared in `secret-needs.yaml` beside the script, per command (today the remote sudo password for any remote target), and come from the environment, then the vault at `CLOUDIFY/credentials/<NAME>`. A working secret only some packages use is declared by those packages in `pkg/<pkg>/secret-needs.yaml` (same format), counted with their dependencies: the git token of a private repository a package clones (`affine`, `play`, `pi-pocket`: `CLOUDIFY_GITHUB_READONLY_TOKEN`; `dotfiles`: `CLOUDIFY_GITLABPWD`), the rclone S3 keys (`rclone`) and the restic repository password (`restic`), each for `install` only. A package that clones a public repository declares nothing. Working secrets are never captured: they are the owner's, stored once by hand.
+- Cloudify's own *working secrets* are declared in `secret-needs.yaml` beside the script, per command (the remote sudo password for any remote target, and - optional, only for local install, configure and uninstall - the owner's local sudo password, `CLOUDIFY_LOCAL_PWD`), and come from the environment, then the vault at `CLOUDIFY/credentials/<NAME>`. A working secret only some packages use is declared by those packages in `pkg/<pkg>/secret-needs.yaml` (same format), counted with their dependencies: the git token of a private repository a package clones (`affine`, `play`, `pi-pocket`: `CLOUDIFY_GITHUB_READONLY_TOKEN`; `dotfiles`: `CLOUDIFY_GITLABPWD`), the rclone S3 keys (`rclone`) and the restic repository password (`restic`), each for `install` only. A package that clones a public repository declares nothing. Working secrets are never captured: they are the owner's, stored once by hand.
 
 **The needs check.** Every run checks its needs once, before its first side effect: a runbook after the preflight and before the manifest is written, a bare command before its deployment name is allocated (child commands of a checked run do not check again).
 A name already in the environment is used as is (a working secret set to empty counts, since an empty sudo password means passwordless sudo).

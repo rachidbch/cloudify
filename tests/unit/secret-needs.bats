@@ -31,6 +31,9 @@ setup() {
         chmod +x "$CLOUDIFY_TMP/stubs/$t"
     done
     export PATH="$CLOUDIFY_TMP/stubs:$PATH"
+    # Supplied (empty = passwordless sudo): the optional local sudo password is
+    # not read from the vault unless a test unsets it.
+    export CLOUDIFY_LOCAL_PWD=""
     STEPS="$CLOUDIFY_TMP/steps"
     REC="$CLOUDIFY_TMP/recorded"
     : > "$REC"
@@ -61,12 +64,14 @@ field() { # field <row> <n> - the n-th \x1f field of one need row
     printf 'install\x1fweb\x1flocal\n' > "$STEPS"
     run cloudify_needs_compute shop default prod "DB_PASSWORD=APP_DB" "$REC" "$STEPS"
     [ "$status" -eq 0 ]
-    [ "${#lines[@]}" -eq 1 ]
-    [ "$(field "${lines[0]}" 1)" = APP_DB ]
-    [ "$(field "${lines[0]}" 2)" = "open the database" ]
-    [ "$(field "${lines[0]}" 3)" = false ]
-    [ "$(field "${lines[0]}" 4)" = first ]
-    [ "$(field "${lines[0]}" 5)" = CLOUDIFY/shop/default/prod/APP_DB ]
+    # A local install also lists the owner's optional local sudo password.
+    [ "${#lines[@]}" -eq 2 ]
+    [ "$(field "${lines[0]}" 1)" = CLOUDIFY_LOCAL_PWD ]
+    [ "$(field "${lines[1]}" 1)" = APP_DB ]
+    [ "$(field "${lines[1]}" 2)" = "open the database" ]
+    [ "$(field "${lines[1]}" 3)" = false ]
+    [ "$(field "${lines[1]}" 4)" = first ]
+    [ "$(field "${lines[1]}" 5)" = CLOUDIFY/shop/default/prod/APP_DB ]
 }
 
 @test "needs: a verify whose packages do not need a secret lists none" {
@@ -92,14 +97,16 @@ field() { # field <row> <n> - the n-th \x1f field of one need row
     printf 'API_KEY: {secret: true, why: "call the API"}\n' > "$CLOUDIFY_DIR/pkg/web/.remote-vars.yaml"
     printf 'configure\x1fweb\x1flocal\n' > "$STEPS"
     run cloudify_needs_compute shop default prod "" "$REC" "$STEPS"
-    [ "$(field "$output" 3)" = true ]
-    [ "$(field "$output" 4)" = first ]
+    row=$(printf '%s\n' "$output" | grep '^API_KEY')
+    [ "$(field "$row" 3)" = true ]
+    [ "$(field "$row" 4)" = first ]
 
     printf 'web\tAPI_KEY\n' > "$REC"
     run cloudify_needs_compute shop default prod "" "$REC" "$STEPS"
-    [ "$(field "$output" 3)" = false ]
-    [ "$(field "$output" 4)" = replay ]
-    [ "$(field "$output" 5)" = CLOUDIFY/shop/default/prod/API_KEY ]
+    row=$(printf '%s\n' "$output" | grep '^API_KEY')
+    [ "$(field "$row" 3)" = false ]
+    [ "$(field "$row" 4)" = replay ]
+    [ "$(field "$row" 5)" = CLOUDIFY/shop/default/prod/API_KEY ]
 }
 
 @test "needs: dependencies count, a name is listed once, and a remote target adds the working secret" {
@@ -460,4 +467,75 @@ YAML
     [ -z "$output" ]
     run _cloudify_needs_working uninstall remote "$CLOUDIFY_SCRIPT_DIR/pkg/rclone/secret-needs.yaml"
     [ -z "$output" ]
+}
+
+@test "working: the local sudo password is an optional read, only for local install, configure and uninstall" {
+    rubric "an owner's local sudo password comes from the environment, then the vault; never demanded"
+    pkg web
+    unset CLOUDIFY_LOCAL_PWD
+    local w
+    for w in install configure uninstall; do
+        printf '%s\x1fweb\x1flocal\n' "$w" > "$STEPS"
+        run cloudify_needs_compute _direct direct "" "" "$REC" "$STEPS"
+        [ "$(field "$output" 1)" = CLOUDIFY_LOCAL_PWD ]
+        [ "$(field "$output" 3)" = true ]
+        [ "$(field "$output" 4)" = working ]
+        [ "$(field "$output" 5)" = CLOUDIFY/credentials/CLOUDIFY_LOCAL_PWD ]
+    done
+    subrubric "verify, shell and exec never read it, and a remote target uses the remote one"
+    for w in verify shell exec; do
+        printf '%s\x1fweb\x1flocal\n' "$w" > "$STEPS"
+        run cloudify_needs_compute _direct direct "" "" "$REC" "$STEPS"
+        [[ "$output" != *CLOUDIFY_LOCAL_PWD* ]]
+    done
+    printf 'install\x1fweb\x1fremote\n' > "$STEPS"
+    run cloudify_needs_compute _direct direct "" "" "$REC" "$STEPS"
+    [[ "$output" != *CLOUDIFY_LOCAL_PWD* ]]
+
+    subrubric "a vault grant supplies it; no grant is no refusal"
+    stub_secretspec
+    printf 'install\x1fweb\x1flocal\n' > "$STEPS"
+    printf 'CLOUDIFY_LOCAL_PWD=local-vault\n' > "$VALUES"
+    export XDG_RUNTIME_DIR="$CLOUDIFY_TMP/run" CLOUDIFY_NO_INPUT=1
+    cloudify_needs_check "install web" _direct direct "" "" "$REC" "$STEPS"
+    [ "$CLOUDIFY_LOCAL_PWD" = local-vault ]
+    unset CLOUDIFY_LOCAL_PWD CLOUDIFY_NEEDS_CHECKED
+    : > "$VALUES"
+    run cloudify_needs_check "install web" _direct direct "" "" "$REC" "$STEPS"
+    [ "$status" -eq 0 ]
+    [[ "$output" != *"needs secrets"* ]]
+}
+
+@test "working: cloudify_get_password gives the local sudo password when no host password is set" {
+    rubric "the local sudo password reaches sudo whichever way it was supplied"
+    source lib/utils.sh
+    unset CLOUDIFY_HOSTPWD
+    export CLOUDIFY_LOCAL_PWD=from-local
+    local p
+    cloudify_get_password p
+    [ "$p" = from-local ]
+    export CLOUDIFY_HOSTPWD=from-host
+    cloudify_get_password p
+    [ "$p" = from-host ]
+    export CLOUDIFY_HOSTPWD=""
+    cloudify_get_password p
+    [ "$p" = from-local ]
+}
+
+@test "working: shell and remote exec check the remote sudo password before connecting" {
+    rubric "shell and remote exec need CLOUDIFY_REMOTE_PWD like a remote dispatch"
+    unset CLOUDIFY_REMOTE_PWD
+    export CLOUDIFY_NO_INPUT=1 XDG_RUNTIME_DIR="$CLOUDIFY_TMP/run"
+    run_router --no-input shell somehost
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"cloudify shell needs secrets it could not get. Nothing was changed."* ]]
+    [[ "$output" == *"CLOUDIFY_REMOTE_PWD - to run sudo on the target host"* ]]
+    [[ "$output" == *"sudo sv grant CLOUDIFY/credentials/CLOUDIFY_REMOTE_PWD -t 300"* ]]
+    run_router --no-input exec somehost true
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"cloudify exec needs secrets it could not get."* ]]
+    subrubric "a local exec runs without any check"
+    run_router --no-input exec localhost 'echo local-ok'
+    [ "$status" -eq 0 ]
+    [[ "$output" == *local-ok* ]]
 }

@@ -117,15 +117,10 @@ for test_file in "${TEST_FILES[@]}"; do
     export CLOUDIFY_DEVELOPMENT_OVERRIDE=1
     export CLOUDIFY_REMOTE_USER=root
     export CLOUDIFY_REMOTE_PWD=dummy
-    export CLOUDIFY_SKIPCREDENTIALS=true
     export CLOUDIFY_GITHUBUSER="${CLOUDIFY_GITHUBUSER:-dummy}"
     export CLOUDIFY_GITHUBPWD="${CLOUDIFY_GITHUBPWD:-dummy}"
-    # Real read-only PAT when present locally (affine test clones a private
-    # repo — dummy creds can't authenticate). Falls back to dummy.
-    if [[ -z "${CLOUDIFY_GITHUB_READONLY_TOKEN:-}" && -f "$HOME/.config/cloudify/credentials" ]]; then
-        _ro_token=$(awk -F= '/^[[:space:]]*export[[:space:]]+CLOUDIFY_GITHUB_READONLY_TOKEN=/{print $2; exit}' "$HOME/.config/cloudify/credentials")
-        export CLOUDIFY_GITHUB_READONLY_TOKEN="$_ro_token"
-    fi
+    # A real read-only PAT, when the caller exports one (affine's test clones a
+    # private repo - dummy creds can't authenticate); otherwise a dummy.
     export CLOUDIFY_GITHUB_READONLY_TOKEN="${CLOUDIFY_GITHUB_READONLY_TOKEN:-dummy}"
     export CLOUDIFY_GITLABUSER="${CLOUDIFY_GITLABUSER:-dummy}"
     export CLOUDIFY_GITLABPWD="${CLOUDIFY_GITLABPWD:-dummy}"

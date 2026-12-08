@@ -790,3 +790,16 @@ cloudify_needs_dispatch_check() {
     cloudify_needs_check "${cmd:-$word}" "$_DIRECT_APP" "$_DIRECT_FLAVOR" "$dep" "" "$recorded" "$steps"
     rm -f "$steps" "$recorded"
 }
+
+# cloudify_needs_simple_check <word> - the needs check of a command that has no
+# package: `shell` and a remote `exec`, which need the remote sudo password
+# like a remote dispatch. Skipped inside a run already checked.
+cloudify_needs_simple_check() {
+    [[ -z "${CLOUDIFY_NEEDS_CHECKED:-}" ]] || return 0
+    local word="$1" steps recorded
+    steps=$(_cloudify_needs_tmp steps) || die "needs: cannot create a temporary file."
+    recorded=$(_cloudify_needs_tmp rec) || { rm -f "$steps"; die "needs: cannot create a temporary file."; }
+    printf '%s\x1f\x1f%s\n' "$word" remote >> "$steps"
+    cloudify_needs_check "$word" "$_DIRECT_APP" "$_DIRECT_FLAVOR" "" "" "$recorded" "$steps"
+    rm -f "$steps" "$recorded"
+}

@@ -14,7 +14,7 @@ report_dir=$(mktemp -d "results/$name.XXXXXXXX")
 ln -sfn "${report_dir#results/}/report.tap" "results/$name.tap"
 archive="$report_dir/tree.tar"
 trap 'trash-put -- "$archive"' EXIT
-tar -C . -cf "$archive" lib tests pkg schemas runbooks cloudify VERSION
+tar -C . -cf "$archive" lib tests pkg schemas runbooks cloudify VERSION secret-needs.yaml
 set +e
 # Arguments are deliberately expanded here after shell quoting, not on the target.
 # shellcheck disable=SC2029

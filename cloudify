@@ -14,6 +14,7 @@ function usage() {
     examples:
         cloudify help                                   print this usage help
         cloudify --version                              print the version (strict semver, VERSION file)
+        cloudify --needed-secrets <command> [--json]    the secrets that command needs, why, and the grant line (contacts nothing)
         cloudify init                                   Full setup: PATH, tools, credentials (once per machine)
         cloudify credentials|c                          Set all credentials interactively
         cloudify credentials <section>                  Set specific credentials (remote, local, github, gitlab)
@@ -145,6 +146,7 @@ source "$CLOUDIFY_SCRIPT_DIR/lib/matching.sh"
 source "$CLOUDIFY_SCRIPT_DIR/lib/worker.sh"
 source "$CLOUDIFY_SCRIPT_DIR/lib/runbooks.sh"
 source "$CLOUDIFY_SCRIPT_DIR/lib/adoption.sh"
+source "$CLOUDIFY_SCRIPT_DIR/lib/needs.sh"
 
 #== INITIALIZATION
 function cloudify_init_paths() {
@@ -517,6 +519,14 @@ function main() {
 
     # Setup colors
     cloudify_setup_colors
+
+    # `--needed-secrets`: what a command would need, before the log opens -
+    # it writes nothing and contacts no secret store (ADR-047, like ivps).
+    if [[ "${1:-}" == --needed-secrets ]]; then
+        shift
+        cloudify_needed_secrets "$@"
+        exit $?
+    fi
 
     # Start session logging — ensures every invocation gets a log file
     export _CLOUDIFY_CMDLINE="$*"

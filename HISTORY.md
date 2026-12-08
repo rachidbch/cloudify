@@ -1,5 +1,12 @@
 # Cloudify — Session History
 
+## 2026-12-08 — S3 step 3: a run's secret needs, and `--needed-secrets`
+
+- **Needs computation and the flag**: new `lib/needs.sh`. `cloudify_needs_compute` takes a run's steps (command word, package, remote or local), the runbook map and the deployment's recorded `****` names, walks each package's dependencies, and returns each needed name once with its reason, whether it is optional, its supply (working, first or replay) and its vault path. A package secret counts only for the commands in its `needed_for`; a mapped one becomes a need on the runbook input; a recorded one is a required replay supply. Cloudify's own working secrets are declared in `secret-needs.yaml` beside the script (today the remote sudo password, for any remote target; the git and backup keys come with Working secrets, step 7).
+- **`cloudify --needed-secrets <args> [--json]`** is handled at the top of the router, before the log opens and before any `--on` resolution: it understands bare package commands and `app run` / `deployment run`, prints ivps-style text (or JSON) with one `sudo sv grant` line for the required vault reads, makes no secretspec, `sv` or ivps call for an unnamed command, and writes nothing. Recorded names are read from local records only when a deployment is named (manifest bindings for runbooks, `--name` for bare commands, which resolves the targets through the local ivps inventory).
+- **Test runner**: `tests/remote-bats.sh` now streams `secret-needs.yaml` with the tree (real hosts clone the whole repo).
+- **Not yet**: the needs are only reported; reading from the vault, the wait and the refusal are Reading and refusing (step 4). A runbook input marked secret but mapped to no package secret is not a need (the PRD derives needs from package declarations through the map).
+
 ## 2026-12-08 — S3 step 2: leftover secret plumbing removed; cross-project notes written
 
 - **Cleanup (Leftover secret plumbing)**: the unused `value.<NAME>.digest` line is gone from the dispatch context and from the record-form check (six test files updated, as the plan names). The `@backend:` loader (`lib/secrets.sh`, `lib/secrets/base64.sh`) and its resolve call are deleted; the value reader decodes `@base64:` itself and keeps the `@@` escape. Any other `@x:` value, read from a store or written with `vars set`, is refused naming the variable, the environment and the vault. `vars show --resolve` decodes base64 only. README, the dev skill and the lint glob updated.

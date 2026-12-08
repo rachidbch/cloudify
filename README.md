@@ -235,6 +235,14 @@ Shipped secrets have explicit markers; substring guessing is replaced, while com
 The revised MVP design is Secrets enter through the environment (ADR-037): an external wrapper supplies secrets; Cloudify records names, not secret values or provider addresses.
 Secret supply, capture and replay (S3) moves secrets to secretspec and securevault (see PRD.md); the `@backend:` lookup is already gone.
 
+**Secret needs.** `cloudify --needed-secrets <the command's arguments> [--json]` lists the secrets that command would need, why, where each would come from, and one `sudo sv grant` line for the vault reads. It understands bare package commands (`[--name N] [--on <target>...] install|configure|uninstall|verify <pkg>...`) and `app run` / `deployment run`. It reads only local files (declarations, the runbook, the deployment's local records), makes no secretspec or `sv` call, opens no log and writes nothing.
+The needs are computed once for the whole run, from each step's command word and package with its dependencies:
+- a package secret counts only for the commands in its `needed_for`; through a runbook `map:` it becomes a need on the runbook input;
+- a deployment input the deployment has not recorded yet is a *first supply* (environment, then a prompt; optional when the declaration is neither required nor defaulted);
+- one it has recorded as `****` is a *replay supply* (environment, then the vault at `CLOUDIFY/<app>/<flavor>/<deployment>/<NAME>`), always required;
+- Cloudify's own *working secrets* are declared in `secret-needs.yaml` beside the script, per command (today the remote sudo password for any remote target), and come from the environment, then the vault at `CLOUDIFY/credentials/<NAME>`.
+Reading from the vault, waiting and refusing are the next build steps; today the flag only reports.
+
 **Reserved names.** `CLOUDIFY_REMOTE_USER`, `CLOUDIFY_REMOTE_PWD`, `DEBUG`,
 `CLOUDIFY_BOOTSTRAP_URL`, `CLOUDIFY_UPDATE_DELAY`, `CLOUDIFY_FORCE`,
 `CLOUDIFY_NO_VERIFY`, `CLOUDIFY_DEPLOYMENT`, `CLOUDIFY_NODE`,
@@ -394,6 +402,7 @@ lib/
                       written at runtime (state-model-v2 replaces them); migration
                       (4.7) consumes them, `deployment delete` sweeps them
   runbooks.sh         Runbook engine: parse, target binding, preflight, run, replay
+  needs.sh            Secret needs of a run, and `--needed-secrets`
   pkg-config.sh       Sources lib/vars.sh for package-config consumers (reader lives there)
   vars.sh             Six-source var helpers + precedence walker core + resolver
   hosts.sh            Host inventory (list, filter by tags)

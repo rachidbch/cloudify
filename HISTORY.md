@@ -1,5 +1,9 @@
 # Cloudify — Session History
 
+## 2026-12-08 — S3 live securevault read check passed
+
+- On the controller (`cloudai`), Rachid added `CLOUDIFY/test/X` and granted it for 300 s. The exact call Cloudify makes (`secretspec get` with a per-run spec holding a `ref`, `--provider securevault://grants`, `SV_TOKEN` in the environment) returned the stored value, rc 0, at 23:52. The throwaway entry `CLOUDIFY/test/X` is still in the vault; deleting it needs sudo (`sudo sv delete CLOUDIFY/test/X`).
+
 ## 2026-12-08 — S3 step 9 (part): full acceptance ladder green; GREEN moved to `c7fb4ef`
 
 - Ladder on HEAD `c7fb4ef`, receipt `results/acceptance/20261208-233135/`: unit 754/754 (`results/unit.tjnkgSGx/report.tap`), fragile gate 155/155 (`results/gate.QNgOOpGk/report.tap`), canary 7/7 (`results/canary.49kWF3GO/report.tap`), batch exit 0. `results/acceptance/GREEN` now holds `c7fb4ef`.

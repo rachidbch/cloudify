@@ -1,5 +1,13 @@
 # Cloudify — Session History
 
+## 2026-12-08 — S3 step 7 (part): packages declare the working secrets they use
+
+- **Package working secrets**: a package declares the Cloudify-owned secrets it uses in `pkg/<pkg>/secret-needs.yaml` (the root file's format), read by the needs computation for the package and every dependency; they are working supplies (environment, then `CLOUDIFY/credentials/<NAME>`), never captured. Kept out of `.remote-vars.yaml` on purpose: declaring them there would make them per-deployment inputs and add a payload export line (the fragile surface).
+- **Declared** (install only - `configure` never clones or writes them): `CLOUDIFY_GITHUB_READONLY_TOKEN` for `affine`, `play`, `pi-pocket` (private GitHub repositories, checked with `gh repo view`), `CLOUDIFY_GITLABPWD` for `dotfiles` (no anonymous access); the S3 key pair for `rclone`; `RESTIC_PASSWORD` for `restic`. Public clones (fzf, bash-it, spacemacs, youtube-mcp, kip, megadown) declare nothing. Behaviour change: re-running such an install on a host that has it now asks for the secret too (the check is static, before the recipe's install guard).
+- **Found on the way**: the needs walk only listed dependencies that declare variables; a dependency declaring only a working secret was skipped. The walk now follows every `pkg_depends`.
+- **Tried and backed out**: an optional local sudo password need made every local command read the vault; dropped. How the local sudo password is supplied once the credentials file goes is part of the open question below.
+- **Open (Rachid)**: retiring the credentials file - where the non-secret remote, GitHub and GitLab user names (and the local sudo password) come from afterwards. The payload export lines are untouched; goldens unchanged.
+
 ## 2026-12-08 — S3 step 6: snapshots carry `****`; replay takes secrets from the environment or the vault
 
 - **Snapshots**: the run snapshot writes `value.<NAME>: ****` for every classified name (package `secret: true` markers, runbook secret inputs, the map, the suffix safety net - the same classifier the display uses), including lines a replay carries forward from an older snapshot that still holds a literal.

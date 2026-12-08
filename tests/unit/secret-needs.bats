@@ -387,3 +387,77 @@ gets() { grep -c '^secretspec get' "$CALLS" || true; }
     [[ "$output" != *"command not found"* ]]
     [[ "$output" == *"SV_TOKEN=<token> cloudify shell"* ]]
 }
+
+@test "working: a package that clones a private repo declares its git token; one that does not never asks" {
+    rubric "git tokens are declared by the packages that clone (ADR-047), as working secrets"
+    pkg cloner
+    pkg plain
+    pkg app cloner
+    cat > "$CLOUDIFY_DIR/pkg/cloner/secret-needs.yaml" <<'YAML'
+github-token: &github-token
+  key: CLOUDIFY_GITHUB_READONLY_TOKEN
+  why: clone the private cloner repository from GitHub
+commands:
+  install: [*github-token]
+
+YAML
+    printf 'install\x1fapp\x1flocal\n' > "$STEPS"
+    run cloudify_needs_compute _direct direct "" "" "$REC" "$STEPS"
+    [ "$status" -eq 0 ]
+    subrubric "a dependency's token counts; it is a working secret at the credentials path"
+    local row
+    row=$(printf '%s\n' "$output" | grep '^CLOUDIFY_GITHUB_READONLY_TOKEN')
+    [ "$(field "$row" 4)" = working ]
+    [ "$(field "$row" 5)" = CLOUDIFY/credentials/CLOUDIFY_GITHUB_READONLY_TOKEN ]
+    [ "$(field "$row" 3)" = false ]
+    subrubric "verify does not clone: no token"
+    printf 'verify\x1fapp\x1flocal\n' > "$STEPS"
+    run cloudify_needs_compute _direct direct "" "" "$REC" "$STEPS"
+    [[ "$output" != *CLOUDIFY_GITHUB_READONLY_TOKEN* ]]
+    subrubric "a package that does not clone never asks for it"
+    printf 'install\x1fplain\x1flocal\n' > "$STEPS"
+    run cloudify_needs_compute _direct direct "" "" "$REC" "$STEPS"
+    [[ "$output" != *CLOUDIFY_GITHUB_READONLY_TOKEN* ]]
+
+    subrubric "the cloning install refuses without the token, naming it and its credentials path"
+    printf 'install\x1fapp\x1flocal\n' > "$STEPS"
+    unset CLOUDIFY_GITHUB_READONLY_TOKEN
+    export CLOUDIFY_NO_INPUT=1 XDG_RUNTIME_DIR="$CLOUDIFY_TMP/run"
+    run cloudify_needs_check "install app" _direct direct "" "" "$REC" "$STEPS"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"CLOUDIFY_GITHUB_READONLY_TOKEN - to clone the private cloner repository from GitHub"* ]]
+    [[ "$output" == *"sudo sv grant CLOUDIFY/credentials/CLOUDIFY_GITHUB_READONLY_TOKEN -t 300"* ]]
+    subrubric "never captured: a working secret is the owner's, not the deployment's"
+    export CLOUDIFY_GITHUB_READONLY_TOKEN=tok
+    cloudify_needs_check "install app" _direct direct "" "" "$REC" "$STEPS"
+    [ -z "${CLOUDIFY_NEEDS_CAPTURE:-}" ]
+}
+
+@test "working: the shipped cloning packages declare their tokens" {
+    rubric "affine, play and pi-pocket clone private GitHub repos, dotfiles a private GitLab one"
+    local p
+    for p in affine play pi-pocket; do
+        CLOUDIFY_DIR="$CLOUDIFY_SCRIPT_DIR" run _cloudify_needs_working install remote "$CLOUDIFY_SCRIPT_DIR/pkg/$p/secret-needs.yaml"
+        [ "$status" -eq 0 ]
+        [[ "$output" == CLOUDIFY_GITHUB_READONLY_TOKEN$'\x1f'* ]]
+    done
+    run _cloudify_needs_working install remote "$CLOUDIFY_SCRIPT_DIR/pkg/dotfiles/secret-needs.yaml"
+    [[ "$output" == CLOUDIFY_GITLABPWD$'\x1f'* ]]
+    subrubric "a public clone needs no token"
+    [ ! -e "$CLOUDIFY_SCRIPT_DIR/pkg/fzf/secret-needs.yaml" ]
+}
+
+@test "working: rclone declares its access keys and restic its repository password, for install only" {
+    rubric "backup keys are declared by their packages (ADR-047) and read through the vault"
+    run _cloudify_needs_working install remote "$CLOUDIFY_SCRIPT_DIR/pkg/rclone/secret-needs.yaml"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *CLOUDIFY_RCLONE_REMOTE_ACCESSKEYID$'\x1f'* ]]
+    [[ "$output" == *CLOUDIFY_RCLONE_REMOTE_SECRETACCESSKEY$'\x1f'* ]]
+    run _cloudify_needs_working install remote "$CLOUDIFY_SCRIPT_DIR/pkg/restic/secret-needs.yaml"
+    [[ "$output" == RESTIC_PASSWORD$'\x1f'* ]]
+    subrubric "verify and uninstall do not need them"
+    run _cloudify_needs_working verify remote "$CLOUDIFY_SCRIPT_DIR/pkg/restic/secret-needs.yaml"
+    [ -z "$output" ]
+    run _cloudify_needs_working uninstall remote "$CLOUDIFY_SCRIPT_DIR/pkg/rclone/secret-needs.yaml"
+    [ -z "$output" ]
+}

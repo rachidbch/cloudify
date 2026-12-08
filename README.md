@@ -244,7 +244,7 @@ The needs are computed once for the whole run, from each step's command word and
 - a package secret counts only for the commands in its `needed_for`; through a runbook `map:` it becomes a need on the runbook input;
 - a deployment input the deployment has not recorded yet is a *first supply* (environment, then a prompt; optional when the declaration is neither required nor defaulted);
 - one it has recorded as `****` is a *replay supply* (environment, then the vault at `CLOUDIFY/<app>/<flavor>/<deployment>/<NAME>`), always required;
-- Cloudify's own *working secrets* are declared in `secret-needs.yaml` beside the script, per command (today the remote sudo password for any remote target), and come from the environment, then the vault at `CLOUDIFY/credentials/<NAME>`.
+- Cloudify's own *working secrets* are declared in `secret-needs.yaml` beside the script, per command (today the remote sudo password for any remote target), and come from the environment, then the vault at `CLOUDIFY/credentials/<NAME>`. A working secret only some packages use is declared by those packages in `pkg/<pkg>/secret-needs.yaml` (same format), counted with their dependencies: the git token of a private repository a package clones (`affine`, `play`, `pi-pocket`: `CLOUDIFY_GITHUB_READONLY_TOKEN`; `dotfiles`: `CLOUDIFY_GITLABPWD`), the rclone S3 keys (`rclone`) and the restic repository password (`restic`), each for `install` only. A package that clones a public repository declares nothing. Working secrets are never captured: they are the owner's, stored once by hand.
 
 **The needs check.** Every run checks its needs once, before its first side effect: a runbook after the preflight and before the manifest is written, a bare command before its deployment name is allocated (child commands of a checked run do not check again).
 A name already in the environment is used as is (a working secret set to empty counts, since an empty sudo password means passwordless sudo).
@@ -549,6 +549,7 @@ pkg/hermes/
 ├── README.md         # Optional — user-facing docs (what it is, config vars, exposure, gotchas)
 ├── docs/             # Optional — extended docs for packages needing more than a single README
 ├── .remote-vars.yaml # Optional — var NAMES forwarded from caller env (see below)
+├── secret-needs.yaml # Optional — working secrets it uses (git token, backup keys; ADR-047)
 ├── .version          # Required — package version, one line (result lines + inventory)
 └── @default          # Optional — tag file (empty file)
 ```

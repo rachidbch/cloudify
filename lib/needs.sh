@@ -33,12 +33,20 @@ cloudify_needs_word() {
     esac
 }
 
-# _cloudify_needs_working <word> <remote|local> - Cloudify's own needs for one
-# command, one `KEY\x1fwhy\x1foptional` line each. A malformed file dies naming it.
+# _cloudify_needs_working <word> <remote|local> [file] - working-secret needs for
+# one command, one `KEY\x1fwhy\x1foptional` line each. Without [file]:
+# Cloudify's own (secret-needs.yaml beside the script, which must exist). With
+# it: a package's pkg/<pkg>/secret-needs.yaml (same format; absent means none),
+# where a package declares the working secrets it uses, such as the git token
+# of a private repository it clones. A malformed file dies naming it.
 _cloudify_needs_working() {
-    local word="$1" where="$2" file json rows
-    file=$(cloudify_needs_file)
-    [[ -f "$file" ]] || die "needs: $file is missing (Cloudify's working-secret declarations)."
+    local word="$1" where="$2" file="${3:-}" json rows
+    if [[ -n "$file" ]]; then
+        [[ -f "$file" ]] || return 0
+    else
+        file=$(cloudify_needs_file)
+        [[ -f "$file" ]] || die "needs: $file is missing (Cloudify's working-secret declarations)."
+    fi
     _cloudify_vars_yq_check
     json=$(yq -o=json '.' "$file" 2>&1) || die "needs: $file is not valid YAML: ${json%%$'\n'*}"
     # shellcheck disable=SC2016 # a jq program
@@ -53,19 +61,25 @@ _cloudify_needs_working() {
     return 0
 }
 
-# _cloudify_needs_packages <pkg> - the package and its dependencies that
-# declare variables, first-seen order (the static dependency walk).
+# _cloudify_needs_packages <pkg> - the package and all its dependencies,
+# depth-first, first-seen order: the same static `pkg_depends` walk as the
+# context build, but every package counts, declared variables or not (a
+# dependency may declare only working secrets, such as a git token).
 _cloudify_needs_packages() {
-    local walk name pkg kind
-    local -A seen=()
-    walk=$(cloudify_context_candidate_names "$1") || exit 1
-    printf '%s\n' "$1"
-    seen[$1]=1
-    while IFS=$'\t' read -r name pkg kind; do
-        [[ -n "$pkg" && -z "${seen[$pkg]:-}" ]] || continue
-        seen[$pkg]=1
-        printf '%s\n' "$pkg"
-    done <<< "$walk"
+    local -A _seen=()
+    _cloudify_needs_walk "$1"
+}
+
+_cloudify_needs_walk() {
+    local pkg="$1" recipe dep
+    [[ -n "$pkg" && -z "${_seen[$pkg]:-}" ]] || return 0
+    _seen[$pkg]=1
+    printf '%s\n' "$pkg"
+    recipe=$(cloudify_package_recipe_path "$pkg" 2>/dev/null) || return 0
+    # `|| true`: a recipe with no pkg_depends line is not an error.
+    for dep in $(grep '^[[:space:]]*pkg_depends ' "$recipe" 2>/dev/null | sed 's/.*pkg_depends //' || true); do
+        _cloudify_needs_walk "$dep"
+    done
 }
 
 # cloudify_needs_recorded <inventory-root> <app> <flavor> <deployment> - the
@@ -161,6 +175,11 @@ function cloudify_needs_compute() {
         pkgs=$(_cloudify_needs_packages "$pkg") || exit 1
         while IFS= read -r p; do
             [[ -n "$p" ]] || continue
+            # The working secrets the package itself uses (a git token).
+            working=$(_cloudify_needs_working "$word" "$where" "${CLOUDIFY_DIR:-}/pkg/$p/secret-needs.yaml") || exit 1
+            while IFS=$'\x1f' read -r key kwhy kopt; do
+                [[ -n "$key" ]] && _add "$key" "$kwhy" "$kopt" working "CLOUDIFY/credentials/$key"
+            done <<< "$working"
             decls=$(cloudify_vars_secret_decls "$p") || exit 1
             while IFS=$'\x1f' read -r name kind kwhy ops; do
                 [[ -n "$name" ]] || continue

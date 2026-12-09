@@ -1,0 +1,17 @@
+# pkg/secret-probe - the deployment INPUTS of the live secret test (ADR-047).
+# One name per supply method, so a single run exercises several at once.
+# Values are throwaway test text; the recipe never writes one to disk (it keeps
+# a length and 8 hex of the sha256 only).
+# Needed for install and verify: first supply from the environment or the prompt,
+# captured into the vault, read back from the vault when verify replays.
+CLOUDIFY_PROBE_ENV_SECRET: {required: true, secret: true, why: "prove a secret given in the environment is captured and replayed", needed_for: [install, verify]}
+CLOUDIFY_PROBE_PROMPT_SECRET: {required: true, secret: true, why: "prove a secret typed at the prompt is captured and replayed", needed_for: [install, verify]}
+# No `secret: true`: classified by its exact `_TOKEN` ending alone (ADR-042).
+# needed_for is allowed on marked secrets only, so it takes the default
+# (install, configure): a verify must never ask for it.
+CLOUDIFY_PROBE_SUFFIX_TOKEN: {required: true, why: "prove a secret classified by its name alone is captured"}
+# Generated on the host at install (kept across installs); the owner stores it
+# with `cloudify deployment secret set`, then verify replays it from the vault.
+CLOUDIFY_PROBE_GENERATED_SECRET: {secret: true, why: "prove a host-generated secret stored afterwards is replayed", needed_for: [verify]}
+# Control: an ordinary value. It must never be captured and may appear in records.
+CLOUDIFY_PROBE_PLAIN: {default: "plain-ok"}

@@ -1,5 +1,11 @@
 # Cloudify — Session History
 
+## 2026-12-08 — `secret-probe`: a package for the manual live test of secrets
+
+- New package `pkg/secret-probe` and runbook `runbooks/secret-probe/default`. It installs nothing: install proves sudo and writes `~/.secret-probe/receipt` (a length and 8 hex of the sha256 per secret, never a value); `verify` compares what it received (replayed from the vault) with the receipt and writes a PASS/FAIL table to `~/.secret-probe/report`. Covers: remote sudo, a required and an optional working secret, inputs supplied by environment and by prompt, an input generated on the host and stored with `deployment secret set`, a mapped runbook input, a suffix-only canary, and a plain control. Run sheet in the package README.
+- Findings while writing it: (1) `needed_for` is refused on an unmarked name ("needed_for applies to secrets only"). (2) Needs and capture count explicitly marked secrets only, so a name classified secret by its `_TOKEN` ending alone is neither asked for nor captured (`--needed-secrets` omits it); the probe carries it as a canary. (3) A working secret can reach a host only under a name `lib/remote.sh` already forwards, so the probe's working secrets reuse `CLOUDIFY_GITHUB_READONLY_TOKEN` and `CLOUDIFY_GITLABPWD`. (4) A successful `verify` prints nothing from `pkg_verify`, so the table is read with `exec cat`.
+- Guard: `tests/unit/secret-probe.bats`.
+
 ## 2026-12-08 — S3 live securevault read check passed
 
 - On the controller (`cloudai`), Rachid added `CLOUDIFY/test/X` and granted it for 300 s. The exact call Cloudify makes (`secretspec get` with a per-run spec holding a `ref`, `--provider securevault://grants`, `SV_TOKEN` in the environment) returned the stored value, rc 0, at 23:52. The throwaway entry `CLOUDIFY/test/X` is still in the vault; deleting it needs sudo (`sudo sv delete CLOUDIFY/test/X`).

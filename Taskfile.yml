@@ -1,7 +1,10 @@
 version: '3'
 
 vars:
-  CONTAINER: cloudai:cloudify
+  # Where the test container lives: <incus remote>:<name>. Override per machine,
+  # e.g. CLOUDIFY_TEST_CONTAINER=local:cloudify on the machine that hosts it.
+  CONTAINER:
+    sh: echo "${CLOUDIFY_TEST_CONTAINER:-cloudai:cloudify}"
   HOST: cloudify
   REPO_DIR: /root/cloudify
   LOCAL_DIR:
@@ -23,6 +26,7 @@ tasks:
   sync:
     desc: Push local files into container (mirrors each subtree, so a deleted file is deleted there too)
     cmds:
+      - bash {{.LOCAL_DIR}}/tests/preflight-container.sh {{.CONTAINER}}
       - ivps push {{.CONTAINER}} {{.LOCAL_DIR}}/lib {{.REPO_DIR}}/ -- --delete
       - ivps push {{.CONTAINER}} {{.LOCAL_DIR}}/tests {{.REPO_DIR}}/ -- --delete
       - ivps push {{.CONTAINER}} {{.LOCAL_DIR}}/pkg {{.REPO_DIR}}/ -- --delete
@@ -30,6 +34,8 @@ tasks:
       - ivps push {{.CONTAINER}} {{.LOCAL_DIR}}/runbooks {{.REPO_DIR}}/ -- --delete
       - ivps push {{.CONTAINER}} {{.LOCAL_DIR}}/cloudify {{.REPO_DIR}}/
       - ivps push {{.CONTAINER}} {{.LOCAL_DIR}}/Taskfile.yml {{.REPO_DIR}}/
+      - ivps push {{.CONTAINER}} {{.LOCAL_DIR}}/VERSION {{.REPO_DIR}}/
+      - ivps push {{.CONTAINER}} {{.LOCAL_DIR}}/secret-needs.yaml {{.REPO_DIR}}/
 
   setup-container:
     desc: Install test dependencies in container

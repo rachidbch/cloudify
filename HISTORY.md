@@ -1,5 +1,9 @@
 # Cloudify — Session History
 
+## 2026-12-11 — `secret-probe` final leg: plain PASS, every secret type live-verified
+
+- With fresh grants on all three deployment secrets, the same environment-free verify ran green and the report is a plain `PASS`: sudo OK, ENV and PROMPT inputs replayed from the vault matching install's fingerprints, GENERATED equal to the host-generated value. Working secrets appear at install only (required token present, optional GitLab password absent and never asked), the suffix-only canary was never asked for at verify, the plain control was never captured. S3's live proof is complete; cleanup (uninstall + `deployment delete`) awaits Rachid's go.
+
 ## 2026-12-11 — Live replay from the vault verified (`secret-probe`, deployment `probe-live2`)
 
 - With both input secrets absent from the environment, `verify` first refused naming both, the vault paths and the Cloudify re-run line (the step 8 relay, live). After Rachid's grants, the same verify ran green (`status verified`, log `/tmp/cloudify/logs/20261211-152303.log`); the report on the host shows both replayed values matching install's fingerprints (`len=28 sha=f25fc8c2`, `len=15 sha=3bed3df4`), sudo OK, `PASS (generated secret not yet exercised)`. One transient SSH connect timeout on the first try (host checked healthy, nothing healed, single clean re-run).

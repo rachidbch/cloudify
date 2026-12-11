@@ -1,5 +1,10 @@
 # Cloudify — Session History
 
+## 2026-12-11 — Live replay from the vault verified (`secret-probe`, deployment `probe-live2`)
+
+- With both input secrets absent from the environment, `verify` first refused naming both, the vault paths and the Cloudify re-run line (the step 8 relay, live). After Rachid's grants, the same verify ran green (`status verified`, log `/tmp/cloudify/logs/20261211-152303.log`); the report on the host shows both replayed values matching install's fingerprints (`len=28 sha=f25fc8c2`, `len=15 sha=3bed3df4`), sudo OK, `PASS (generated secret not yet exercised)`. One transient SSH connect timeout on the first try (host checked healthy, nothing healed, single clean re-run).
+- The host-generated secret was then recorded with `cloudify deployment secret set` (event `20261211T152353Z-700b0001`, recorded as `****`); its `sudo sv add` and a grant remain for the final plain-PASS leg.
+
 ## 2026-12-11 — Skills: untested work goes to the test host with `task sync`, not GitHub
 
 - `cloudify-dev` and `cloudify-pkg-dev` said "push before remote tests (hosts pull from GitHub)"; the test host is an rsync mirror with no git. Both now say: `task sync` (`ivps push`), `CLOUDIFY_DEVELOPMENT_OVERRIDE=1`, the pre-flight and `CLOUDIFY_TEST_CONTAINER`, no remote aliases, ivps over incus. Sources are `skills/*` here; `pf` copies them from `master`, so the installed copies update after merge and `pf install --only`.

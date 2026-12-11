@@ -49,7 +49,10 @@ Two levels. Level 1 writes the recipe and runbook for an app that already exists
 - Separate projects, not this entry: the Guacamole oracle pair and the Hermes saga (`hermes`, `hermes-svc`, `openwebui-hermes`).
 - Instance debris with no workload and no target (`seed`, `ref-check`, `xf-test`, `pir`, ...) is ivps lifecycle, not adoption.
 
-## Redesign slice status (2026-10-20, evidence-checked)
+## Package lint enforces the secret conventions (done 2026-12-11)
+
+- [x] `cloudify lint [<pkg>]`: a secret-looking name without `secret: true` (package declarations and runbook `inputs:`) is an error - the suffix net is masking-only (ADR-042); a `secret-needs.yaml` key outside the remote payload allow-list is an error, `when: local` exempt. Decided with Rachid 2026-12-11: the linter, not runtime guessing, is the guard; the `secret-probe` canary retired in its favor.
+
 
 The boxes below are slice *closes*: each needs its proof and its gates, not just landing code. Several slices were built before this branch and read as "not started" only because no box was ticked. Checked against the code, not memory:
 

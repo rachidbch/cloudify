@@ -39,7 +39,6 @@ generated=$(cat "$PROBE_DIR/generated")
     printf 'CLOUDIFY_GITLABPWD %s\n' "$(_probe_fp "${CLOUDIFY_GITLABPWD:-}")"
     printf 'CLOUDIFY_PROBE_ENV_SECRET %s\n' "$(_probe_fp "${CLOUDIFY_PROBE_ENV_SECRET:-}")"
     printf 'CLOUDIFY_PROBE_PROMPT_SECRET %s\n' "$(_probe_fp "${CLOUDIFY_PROBE_PROMPT_SECRET:-}")"
-    printf 'CLOUDIFY_PROBE_SUFFIX_TOKEN %s\n' "$(_probe_fp "${CLOUDIFY_PROBE_SUFFIX_TOKEN:-}")"
     printf 'CLOUDIFY_PROBE_GENERATED_SECRET %s\n' "$(_probe_fp "$generated")"
     printf 'CLOUDIFY_PROBE_PLAIN %s\n' "${CLOUDIFY_PROBE_PLAIN:-plain-ok}"
 } > "$PROBE_DIR/receipt" || die "secret-probe: cannot write the receipt"

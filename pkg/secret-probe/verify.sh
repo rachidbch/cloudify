@@ -44,7 +44,7 @@ pkg_verify() {
     # Install-only secrets are not asked for at verify; show what install saw.
     while IFS= read -r line; do
         case "$line" in
-            CLOUDIFY_GITHUB_READONLY_TOKEN\ *|CLOUDIFY_GITLABPWD\ *|CLOUDIFY_PROBE_SUFFIX_TOKEN\ *|CLOUDIFY_PROBE_PLAIN\ *)
+            CLOUDIFY_GITHUB_READONLY_TOKEN\ *|CLOUDIFY_GITLABPWD\ *|CLOUDIFY_PROBE_PLAIN\ *)
                 _row INFO "${line%% *}" "at install: ${line#* }" ;;
         esac
     done < "$dir/receipt"

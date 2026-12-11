@@ -15,21 +15,13 @@ fingerprint (length and 8 hex of the sha256, never the value) in
 | `CLOUDIFY_LOCAL_PWD` | optional local sudo password, local install only | same |
 | `CLOUDIFY_PROBE_ENV_SECRET` | input, marked secret | environment (first supply) |
 | `CLOUDIFY_PROBE_PROMPT_SECRET` | input, marked secret | leave unset: the hidden prompt, typed twice |
-| `CLOUDIFY_PROBE_SUFFIX_TOKEN` | canary: secret by its `_TOKEN` ending alone, no marker | environment (it is required, so set it) |
 | `CLOUDIFY_PROBE_GENERATED_SECRET` | input made on the host, stored afterwards | `cloudify deployment secret set` |
 | `CLOUDIFY_PROBE_PLAIN` | control: not a secret | default `plain-ok`; must never be captured |
 
 Replay (vault read) is exercised by `verify`, which needs the ENV, PROMPT and
-GENERATED inputs. Working secrets are never captured.
-
-### The suffix canary
-
-Needs and capture count explicitly marked secrets only (`secret: true`); the
-`_TOKEN` ending classifies a name for masking in records but does not make
-Cloudify ask for it or capture it. So today `--needed-secrets` does not list
-`CLOUDIFY_PROBE_SUFFIX_TOKEN` and the vault gets no entry for it. This row
-records that edge; if it ever starts being asked for or captured, the behaviour
-changed and the receipt line should be read again.
+GENERATED inputs. Working secrets are never captured. A name that looks
+secret by its ending alone, without the marker, is a `cloudify lint` error
+since 2026-12-11 - the linter is the guard, the probe no longer carries one.
 
 ## Run sheet (bare package, `_direct` deployment)
 
@@ -38,7 +30,7 @@ cloudify --needed-secrets --on <node>:<instance> install secret-probe   # dry ru
 export CLOUDIFY_GITHUB_READONLY_TOKEN=throwaway-1                       # or have it in the vault
 export CLOUDIFY_PROBE_ENV_SECRET='env secret with spaces $HOME'         # PROMPT is left unset on purpose
 export CLOUDIFY_PROBE_SUFFIX_TOKEN=suffix-1
-cloudify --on <node>:<instance> install secret-probe                    # prompts for PROMPT; captures ENV, PROMPT, SUFFIX
+cloudify --on <node>:<instance> install secret-probe                    # prompts for PROMPT; captures ENV, PROMPT
 ```
 
 Then, in a fresh shell with none of the input variables set, so the vault is

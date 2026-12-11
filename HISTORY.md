@@ -1,5 +1,10 @@
 # Cloudify — Session History
 
+## 2026-12-11 — `cloudify lint`: dev-time enforcement of the secret conventions
+
+- Decided with Rachid after the suffix-canary finding: the name-ending net is a masking safety net, the `secret: true` marker is the contract - so a linter, not runtime behavior, enforces it. New `lib/lint.sh` + `cloudify lint [<pkg>]`: (1) a declared name that looks secret by ending without the marker is an error (package `.remote-vars.yaml` and runbook `inputs:`); (2) a `secret-needs.yaml` key the remote payload never forwards is an error (`when: local` exempt) - that trap asks the owner for a value the host then sees empty. The allow-list is read from the loaded payload function itself, so it cannot drift. No-arg mode lints every package, the root working-secret file and every runbook; the shipped tree is clean and a test pins it.
+- The `secret-probe` suffix canary retired in the linter's favor (its finding is recorded here and in the package README); the probe otherwise unchanged. Tests: `tests/unit/pkg-lint.bats` 4/4, `tests/unit/secret-probe.bats` 2/2.
+
 ## 2026-12-11 — `secret-probe` final leg: plain PASS, every secret type live-verified
 
 - With fresh grants on all three deployment secrets, the same environment-free verify ran green and the report is a plain `PASS`: sudo OK, ENV and PROMPT inputs replayed from the vault matching install's fingerprints, GENERATED equal to the host-generated value. Working secrets appear at install only (required token present, optional GitLab password absent and never asked), the suffix-only canary was never asked for at verify, the plain control was never captured. S3's live proof is complete; cleanup (uninstall + `deployment delete`) awaits Rachid's go.

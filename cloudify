@@ -128,6 +128,7 @@ source "$CLOUDIFY_SCRIPT_DIR/lib/colors.sh"
 source "$CLOUDIFY_SCRIPT_DIR/lib/os.sh"
 source "$CLOUDIFY_SCRIPT_DIR/lib/package-api.sh"
 source "$CLOUDIFY_SCRIPT_DIR/lib/config.sh"
+source "$CLOUDIFY_SCRIPT_DIR/lib/lint.sh"
 source "$CLOUDIFY_SCRIPT_DIR/lib/ivps.sh"
 source "$CLOUDIFY_SCRIPT_DIR/lib/pkg-config.sh"
 source "$CLOUDIFY_SCRIPT_DIR/lib/vars.sh"
@@ -699,6 +700,11 @@ function main() {
             ;;
         credentials | crd)
             die "cloudify credentials is retired (ADR-047). Secrets come from the environment, then the vault: printf %s \"\$VALUE\" | sudo sv add CLOUDIFY/credentials/<NAME> --value-stdin. The user names go in $(cloudify_config_file) as NAME=value lines."
+            ;;
+        lint)
+            shift
+            if (( $# )); then cloudify_lint_pkg "$1"; else cloudify_lint_all; fi
+            break
             ;;
         info | host)
             shift && cloudify_info "$@"

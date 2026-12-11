@@ -55,6 +55,9 @@ Actions:
 
 Commands:
   help                        Print usage help
+  lint [<pkg>]                Dev-time lint: unmarked secret-looking names, working
+                               secrets the payload never forwards (all pkgs + runbooks
+                               when no package is named)
   init                        Initialize cloudify (once per session)
   credentials                 Retired: prints where its parts went (vault, config file)
   vars set <key> <value> [scope] [--stdin|--file <path>]  Set a var (scope: --global|--pkg <n>|--deployment <id>)
@@ -230,6 +233,8 @@ Shipped secrets have explicit markers; substring guessing is replaced, while com
 `vars declared` shows secret annotations and masks marked default mirrors; `vars show/list` also masks marked package variables and active runbook aliases across stores unless `--reveal` is used.
 The revised MVP design is Secrets enter through the environment (ADR-037): an external wrapper supplies secrets; Cloudify records names, not secret values or provider addresses.
 Secret supply, capture and replay (S3) moves secrets to secretspec and securevault (see PRD.md); the `@backend:` lookup is already gone.
+
+**Package lint.** `cloudify lint [<pkg>]` checks a package at dev time, reading local files only: a declared name that looks secret by its ending (`_TOKEN`, `_PASSWORD`, `_KEY`, `_SECRET`, `_PWD`) but carries no `secret: true` marker is an error - the suffix net only masks, it never asks, captures or replays (mark it or rename it); the same rule applies to runbook `inputs:` (mark it `secret NAME`). A `secret-needs.yaml` key that is not a name the remote payload forwards is an error (the needs check would pass while the recipe on the host sees the value empty); local-only entries (`when: local`) are exempt. With no package named it lints every package, Cloudify's own working-secret file and every runbook.
 
 **Secret needs.** `cloudify --needed-secrets <the command's arguments> [--json]` lists the secrets that command would need, why, where each would come from, and one `sudo sv grant` line for the vault reads. It understands bare package commands (`[--name N] [--on <target>...] install|configure|uninstall|verify <pkg>...`) and `app run` / `deployment run`. It reads only local files (declarations, the runbook, the deployment's local records), makes no secretspec or `sv` call, opens no log and writes nothing.
 The needs are computed once for the whole run, from each step's command word and package with its dependencies:

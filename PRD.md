@@ -357,6 +357,7 @@ Secret classification uses explicit markers plus an anchored suffix safety net (
 A name is secret when marked with `secret NAME`, or when it ends exactly with `_PASSWORD`, `_SECRET`, `_TOKEN`, `_KEY`, or `_PWD` (case-sensitive, including the underscore).
 Substring matches and bare names do not qualify; explicit markers cover exceptions such as `CLOUDIFY_ZITADEL_MASTERKEY`.
 The implementation sweep still marks every shipped secret declaration and runbook input.
+A dev-time lint (`cloudify lint`) enforces it: a secret-looking name without a marker, in a package declaration or a runbook input, is an error at package development time; a working-secret key the remote payload does not forward is an error too (decided 2026-12-11).
 A runbook mapping is secret when either side qualifies; that classification follows a shared input through all its aliases, so fan-out cannot expose the same secret under an ordinary-looking name.
 Complete removal of name-based recognition is deferred to the roadmap, requiring a later decision.
 Runbook `inputs:` marker spelling (settled): `secret NAME` entries in the same list; the sweep adds them.

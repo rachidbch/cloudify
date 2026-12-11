@@ -1,5 +1,11 @@
 # Cloudify — Session History
 
+## 2026-12-11 — S3 closed: live run confirmed, probe torn down
+
+- Rachid confirmed the live run (2026-12-11). Teardown: `uninstall secret-probe` on the test host removed `~/.secret-probe`; `deployment list` is empty, host mirror intact. One wrinkle to keep an eye on: the uninstall printed a transient `_direct/direct/secret-probe-3` name although `--name probe-live2` was given before the verb - `--name` placement before the verb may not be honored on uninstall; end state verified clean regardless.
+- Vault cleanup is manual (records are gone, so `deployment delete` cannot enumerate the entries): the owner deletes `CLOUDIFY/_direct/direct/probe-live2/{CLOUDIFY_PROBE_ENV_SECRET,CLOUDIFY_PROBE_PROMPT_SECRET,CLOUDIFY_PROBE_GENERATED_SECRET}` and the throwaway `CLOUDIFY/test/X`.
+- Goal "Secret supply, capture and replay (S3)" complete: nine steps done, ladder green at `c7fb4ef`, live proofs recorded (2026-12-08..11).
+
 ## 2026-12-11 — `cloudify lint`: dev-time enforcement of the secret conventions
 
 - Decided with Rachid after the suffix-canary finding: the name-ending net is a masking safety net, the `secret: true` marker is the contract - so a linter, not runtime behavior, enforces it. New `lib/lint.sh` + `cloudify lint [<pkg>]`: (1) a declared name that looks secret by ending without the marker is an error (package `.remote-vars.yaml` and runbook `inputs:`); (2) a `secret-needs.yaml` key the remote payload never forwards is an error (`when: local` exempt) - that trap asks the owner for a value the host then sees empty. The allow-list is read from the loaded payload function itself, so it cannot drift. No-arg mode lints every package, the root working-secret file and every runbook; the shipped tree is clean and a test pins it.

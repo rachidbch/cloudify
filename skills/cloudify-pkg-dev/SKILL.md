@@ -91,7 +91,7 @@ Ladder, advance only when the current level is green: L0 `shellcheck` + `bash -n
 - Long runs go in the background; the run streams to `results/<name>.tap`. Poll it with plain `tail`, raw, no grep/sed. Never invent a log or an exit marker.
 - Read cloudify's own log live: `/tmp/cloudify/logs/<ts>.log`.
 - After a snapshot restore or container launch, wait for SSH/tailnet readiness before asserting.
-- E2E once, at the end, on final HEAD. Push before remote tests (hosts pull from GitHub).
+- E2E once, at the end, on final HEAD. Never push WIP to GitHub for tests: `task sync` (see cloudify-dev) puts the tree on the host; dispatch with `CLOUDIFY_DEVELOPMENT_OVERRIDE=1`.
 
 ### Write
 - Every `@test` opens with `rubric "<claim>"`; phases use `subrubric`; actions use `step` (`tests/helpers/report.bash`), timestamped.

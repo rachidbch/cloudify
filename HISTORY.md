@@ -1,5 +1,9 @@
 # Cloudify — Session History
 
+## 2026-12-11 — Skills: untested work goes to the test host with `task sync`, not GitHub
+
+- `cloudify-dev` and `cloudify-pkg-dev` said "push before remote tests (hosts pull from GitHub)"; the test host is an rsync mirror with no git. Both now say: `task sync` (`ivps push`), `CLOUDIFY_DEVELOPMENT_OVERRIDE=1`, the pre-flight and `CLOUDIFY_TEST_CONTAINER`, no remote aliases, ivps over incus. Sources are `skills/*` here; `pf` copies them from `master`, so the installed copies update after merge and `pf install --only`.
+
 ## 2026-12-11 — Fix: several secrets in one record broke the record JSON (`lib/context.sh`)
 
 - **Cause** (found by the live `secret-probe` run, log `/tmp/cloudify/logs/20261209-145929.log`): `cloudify_context_value_json` printed a secret as `"****"` with no trailing newline while a non-secret goes through `jq` and gets one, so `cloudify_context_values_json` glued the next `NAME<TAB>` onto it and `jq` failed (`Invalid numeric literal`); the worker then marked the run degraded though the package had installed. Hit whenever a secret was followed by another name in one record.

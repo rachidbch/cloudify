@@ -615,12 +615,12 @@ function cloudify_context_value_json() {
     if [[ "$form" == reference ]]; then
         [[ "$secret" == true ]] || die "context: value '$name' is a reference but not marked secret."
         [[ "$reference" =~ ^@[A-Za-z0-9_-]+:.+$ ]] || die "context: value '$name' has a malformed reference."
-        printf '"****"'
+        printf '"****"\n'
         return 0
     fi
     if [[ "$secret" == true ]]; then
         [[ -z "$reference" ]] || die "context: value '$name' is a literal secret but carries a reference."
-        printf '"****"'
+        printf '"****"\n'
         return 0
     fi
     [[ -z "$reference" ]] || die "context: value '$name' is not secret but carries a reference."

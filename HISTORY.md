@@ -1,5 +1,11 @@
 # Cloudify — Session History
 
+## 2026-12-11 — Fix: several secrets in one record broke the record JSON (`lib/context.sh`)
+
+- **Cause** (found by the live `secret-probe` run, log `/tmp/cloudify/logs/20261209-145929.log`): `cloudify_context_value_json` printed a secret as `"****"` with no trailing newline while a non-secret goes through `jq` and gets one, so `cloudify_context_values_json` glued the next `NAME<TAB>` onto it and `jq` failed (`Invalid numeric literal`); the worker then marked the run degraded though the package had installed. Hit whenever a secret was followed by another name in one record.
+- **Fix**: both secret branches print `"****"` plus a newline. Fragile surface touched: value propagation, the recorded-form projection only (the payload and its goldens are not built from it). Gate 156/156 (`results/gate-fix.tap`), eight payload goldens `sha256sum -c` OK.
+- **Red first**: `tests/unit/context.bats` "several secrets in a row stay one valid object" failed with the same jq error, passes after.
+
 ## 2026-12-09 — Dev-push pre-flight, and the first live run of `secret-probe`
 
 - **Pre-flight** (`tests/preflight-container.sh`, run first by the Taskfile `sync`): checks that the container's Incus remote name exists on this machine and that the container answers, and stops with the fix otherwise. Cause it guards: the Taskfile's `cloudai:cloudify` names an Incus remote that exists on the laptop but not on `cloudai` itself, where the same container is `local:cloudify`; the push then died with `The remote "cloudai" doesn't exist`. The container name now comes from `CLOUDIFY_TEST_CONTAINER` (default `cloudai:cloudify`). `sync` also pushes `VERSION` and `secret-needs.yaml`, which it missed. Test: `tests/unit/preflight-container.bats` 2/2.

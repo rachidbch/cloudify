@@ -900,6 +900,28 @@ candidate_file() {
     [ "$output" = '"8787"' ]
 }
 
+@test "context values json: several secrets in a row stay one valid object" {
+    rubric "a secret printed as \"****\" is newline-terminated like every other value, so the next name never glues onto it"
+    local ctx="$CLOUDIFY_TMP/multi-secret-ctx" n
+    export CLOUDIFY_CONTEXT_FILE="$ctx"
+    {
+        printf 'context_version: 1\naction: install\ndeployment: \nphase: install\ntop_kind: package\n'
+        for n in A_PASSWORD B_TOKEN C_SECRET; do
+            printf 'value.%s.source: environment\nvalue.%s.form: literal\nvalue.%s.secret: true\n' "$n" "$n" "$n"
+            printf 'value.%s.declaration: explicit\nvalue.%s.reference: \nvalue.%s.raw: t:hidden\n' "$n" "$n" "$n"
+        done
+        printf 'value.PLAIN.source: environment\nvalue.PLAIN.form: literal\nvalue.PLAIN.secret: false\n'
+        printf 'value.PLAIN.declaration: none\nvalue.PLAIN.reference: \nvalue.PLAIN.raw: t:plain-ok\n'
+    } > "$ctx"
+    cloudify_context_load "$ctx"
+    run cloudify_context_values_json A_PASSWORD B_TOKEN C_SECRET PLAIN
+    [ "$status" -eq 0 ]
+    [ "$output" = '{"A_PASSWORD":"****","B_TOKEN":"****","C_SECRET":"****","PLAIN":"plain-ok"}' ]
+    subrubric "a secret last in the list is fine too"
+    run cloudify_context_values_json PLAIN A_PASSWORD
+    [ "$output" = '{"PLAIN":"plain-ok","A_PASSWORD":"****"}' ]
+}
+
 @test "secret-mapping-input: explicit input marker protects an ordinary package alias" {
     rubric "classification crosses a mapping without adding payload exports"
     declare_pkg foo SPEC

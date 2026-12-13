@@ -26,6 +26,8 @@ The read-side change keeps the variable ladder, declaration shapes, dispatch con
 Only the directory from which recipe metadata is read changes in the fragile modules.
 `task gate` must pass with the existing goldens.
 The test runner stages the register alongside the tool in its existing one-session transport and uses the deployed plugin interface to prove the fixture can be found.
+Use the register revision paired with this branch.
+The initial register seed predates the tool's YAML declarations and per-package working-secret files.
 
 ### State convergence
 

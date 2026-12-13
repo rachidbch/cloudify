@@ -35,5 +35,5 @@ setup() {
 
     run bash cloudify vars declared fixture-split
     [ "$status" -eq 0 ]
-    [[ "$output" == *FIXTURE* ]]
+    [[ "$output" == *"secret K3S_TOKEN"* ]]
 }

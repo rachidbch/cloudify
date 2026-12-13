@@ -155,7 +155,14 @@ Set `CLOUDIFY_PKGS_DIR` to use another checkout.
 Clone the register on the controller and each target using the account that runs Cloudify there.
 `cloudify packages clone` uses Git's HTTPS authentication.
 `cloudify packages clone --ssh` uses Git's SSH configuration.
-Before upgrading an existing host, use its GitHub credentials to clone the register, then run `cloudify packages` there with the new tool and check the package list before routing deployment traffic to it.
+On an existing host, stage the register with Git before upgrading the tool:
+
+```bash
+git clone https://github.com/rachidbch/cloudify-pkgs.git "$HOME/.local/share/cloudify/pkg"
+```
+
+Adjust the destination for `XDG_DATA_HOME` or `CLOUDIFY_PKGS_DIR`, or use `git@github.com:rachidbch/cloudify-pkgs.git` with a configured SSH identity.
+After upgrading, run `cloudify packages` there and check the package list before routing deployment traffic to that host.
 The remote bootstrap still updates the tool checkout.
 Update the register through Git under the same account and keep it paired with a tool version that supports its recipes.
 
@@ -392,8 +399,8 @@ mosh/@default
 
 | Type | Example | Purpose |
 |------|---------|---------|
-| `@<tag>` | `@default`, `@web` | Grouping — used to install sets of packages (`cloudify install @web`) |
-| `#<tag>` | `#linux`, `#darwin` | Platform filtering — only install on matching OS |
+| `@<tag>` | `@default`, `@web` | Grouping, for example `cloudify packages @web` |
+| `#<tag>` | `#linux`, `#darwin` | Platform filtering, for example `cloudify packages '#linux'` |
 
 Tags travel with the register.
 Controllers and target hosts at the same register revision use the same tags to resolve `@default` packages.
@@ -576,7 +583,9 @@ rotation without re-downloading the binary. Verify-hook runs after both.
 `cloudify configure` on a non-split pkg errors clearly. `init.sh` stays fully
 supported (no split → runs as today).
 
-Tag files are empty files used for filtering. `@default` means the package is installed by `cloudify install default`. Create custom tags with `@<tag>` (e.g., `@web`, `@dev`).
+Tag files are empty files used for filtering.
+`@default` marks packages Cloudify installs automatically before the requested package.
+Create custom tags such as `@web` or `@dev` to group packages for listing.
 
 Packages with non-obvious config, exposure, or gotchas ship a `README.md` and, if needed, a `docs/` subdirectory.
 Keep `init.sh`'s header comment lean and point at the package README.

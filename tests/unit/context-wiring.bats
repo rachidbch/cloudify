@@ -87,7 +87,7 @@ ivps() {
 declare_pkg() {
     local pkg="$1"
     shift
-    mkdir -p "$CLOUDIFY_DIR/pkg/$pkg"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/$pkg"
     decl_write "$pkg" "$@"
 }
 
@@ -205,9 +205,9 @@ capture() {
     local home cfg
     home=$(mktemp -d "$CLOUDIFY_TMP/home.XXXXXX")
     cfg="$CLOUDIFY_TMP/lp-config"
-    mkdir -p "$cfg/pkgs" "$CLOUDIFY_DIR/pkg/basics" "$CLOUDIFY_DIR/pkg/localtest"
-    printf '# no-op basics (test stub)\n' > "$CLOUDIFY_DIR/pkg/basics/init.sh"
-    cat > "$CLOUDIFY_DIR/pkg/localtest/init.sh" <<EOF
+    mkdir -p "$cfg/pkgs" "$CLOUDIFY_PKGS_REGISTRY_DIR/basics" "$CLOUDIFY_PKGS_REGISTRY_DIR/localtest"
+    printf '# no-op basics (test stub)\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/basics/init.sh"
+    cat > "$CLOUDIFY_PKGS_REGISTRY_DIR/localtest/init.sh" <<EOF
 echo "\${LOCAL_VAR:-unset}" > "$CLOUDIFY_TMP/local-var-out"
 EOF
     printf 'LOCAL_VAR: fromyaml\n' > "$cfg/pkgs/localtest.yaml"
@@ -244,13 +244,11 @@ EOF
     ctx_pid=$!
 
     run env HOME="$home" \
-        CLOUDIFY_PKGS_DIR="$CLOUDIFY_PKGS_DIR" \
         CLOUDIFY_CREDENTIALS_DIR="$cfg" \
         CLOUDIFY_CREDENTIALS_FILE="$cfg/credentials" \
         CLOUDIFY_TMP="$CLOUDIFY_TMP" \
         CLOUDIFY_TMP_ROOT="$CLOUDIFY_TMP" \
         CLOUDIFY_LOCAL_BIN="$CLOUDIFY_TMP/.local/bin" \
-        CLOUDIFY_SCRIPT_DIR="$CLOUDIFY_SCRIPT_DIR" \
         CLOUDIFY_SKIPCREDENTIALS=true CLOUDIFY_DISABLE_COLORS=true DEBUG=true \
         bash "$CLOUDIFY_SCRIPT_DIR/cloudify" --no-defaults --no-verify install localtest
     [ "$status" -eq 0 ]
@@ -360,7 +358,7 @@ EOF
 @test "DEBUG=true prints names and sources, never the payload text" {
     rubric "debug output carries no rendered payload and no secret value"
     local pkg="dbgtest"
-    mkdir -p "$CLOUDIFY_DIR/pkg/$pkg"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/$pkg"
     decl_write "$pkg" 'FIX_DBG_TOKEN' 'FIX_DBG_PLAIN'
     _cloudify_vars_file_set "$(_cloudify_deployment_config)" FIX_DBG_TOKEN "fixture-dbg-secret"
     _cloudify_vars_file_set "$(_cloudify_deployment_config)" FIX_DBG_PLAIN "fixture-dbg-plain"

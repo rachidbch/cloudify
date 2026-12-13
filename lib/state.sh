@@ -67,9 +67,7 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/vars.sh"
 
 _CLOUDIFY_LOCK_TIMEOUT_DEFAULT=30
 
-# The one schema directory, anchored at this module so the checker is found no
-# matter what CLOUDIFY_DIR points at (a scratch tree in tests, the repo in a real
-# run). CLOUDIFY_SCHEMA_DIR overrides it.
+# Schemas are relative to this module. CLOUDIFY_SCHEMA_DIR overrides the path.
 if [[ -z "${CLOUDIFY_SCHEMA_DIR:-}" ]]; then
     CLOUDIFY_SCHEMA_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd)/schemas/v1"
 fi

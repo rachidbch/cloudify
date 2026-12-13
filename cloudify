@@ -96,12 +96,11 @@ export CLOUDIFY_CONTEXT_DIR="${CLOUDIFY_TMP}/context"
 
 #== ENVIRONMENT
 : "${CLOUDIFY_IS_LOCAL:=true}" && export CLOUDIFY_IS_LOCAL
-: "${CLOUDIFY_DIR:=$HOME/cloudify}" && export CLOUDIFY_DIR
 _cloudify_data_home="${XDG_DATA_HOME:-}"
 [[ "$_cloudify_data_home" == /* ]] || _cloudify_data_home="$HOME/.local/share"
-: "${CLOUDIFY_PKGS_DIR:=$_cloudify_data_home/cloudify/pkg}" && export CLOUDIFY_PKGS_DIR
+: "${CLOUDIFY_PKGS_REGISTRY_DIR:=$_cloudify_data_home/cloudify/pkg}" && export CLOUDIFY_PKGS_REGISTRY_DIR
 unset _cloudify_data_home
-export CLOUDIFY_INIT_COOKIE="$CLOUDIFY_DIR/.initialized"
+export CLOUDIFY_INIT_COOKIE="$CLOUDIFY_SCRIPT_DIR/.initialized"
 : "${CLOUDIFY_DISABLE_COLORS:=false}" && export CLOUDIFY_DISABLE_COLORS
 : "${CLOUDIFY_UPDATE_DELAY:=30}" && export CLOUDIFY_UPDATE_DELAY
 : "${CLOUDIFY_FORCE_UPDATE:=false}" && export CLOUDIFY_FORCE_UPDATE
@@ -393,7 +392,7 @@ function _cloudify_dispatch() {
     local -a package_args=()
     read -ra package_args <<< "$packages"
     for package_arg in "${package_args[@]}"; do
-        if [[ "$package_arg" == .* || ( "$package_arg" != */* && -f "$CLOUDIFY_PKGS_DIR/$package_arg" ) ]]; then
+        if [[ "$package_arg" == .* || ( "$package_arg" != */* && -f "$CLOUDIFY_PKGS_REGISTRY_DIR/$package_arg" ) ]]; then
             die "Not a cloudify package: $package_arg"
         fi
     done
@@ -630,7 +629,7 @@ function main() {
             cloudify_install_package required
             command -v rsync >/dev/null 2>&1 || cloudify_install_package rsync
             # shellcheck source=/dev/null
-            if ! source "$CLOUDIFY_PKGS_DIR"/askpassstars/present.sh 2>/dev/null; then
+            if ! source "$CLOUDIFY_PKGS_REGISTRY_DIR"/askpassstars/present.sh 2>/dev/null; then
                 SKIPDONEMESSAGE=true cloudify_install_package askpassstars
             fi
             touch "$CLOUDIFY_INIT_COOKIE"

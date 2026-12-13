@@ -19,8 +19,7 @@ setup_file() {
     volumes=$(docker volume ls -q --filter label=com.docker.compose.project=guacamole) || return 1
     [ -z "$containers" ]
     [ -z "$volumes" ]
-    export CLOUDIFY_DIR="$PWD"
-    export PATH="$CLOUDIFY_DIR:$PATH"
+    export PATH="$PWD:$PATH"
     export CLOUDIFY_SKIPCREDENTIALS=true
     export CLOUDIFY_LOCAL_USER=root CLOUDIFY_LOCAL_PWD=dummy
     export CLOUDIFY_DEVELOPMENT_OVERRIDE=1

@@ -64,9 +64,8 @@ dsh plugin --profile web add dsh-full-remote@0.3.4 || die "dsh: plugin install f
 # reassignments) so the pin survives. Diagnosed live 2026-08-20: all three
 # markers fire (accessor installed → module intercepted → isLoopback pinned).
 mkdir -p /opt
-cp -r "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/dsh-loopback-pin" /opt/ 2>/dev/null \
-    || cp -r "${CLOUDIFY_DIR:-$PWD}/pkg/deepseek-harness/dsh-loopback-pin" /opt/ 2>/dev/null \
-    || true
+cp -r "${BASH_SOURCE[0]%/*}/dsh-loopback-pin" /opt/ \
+    || die "dsh: could not copy dsh-loopback-pin"
 [[ -d /opt/dsh-loopback-pin ]] || die "dsh: dsh-loopback-pin source missing"
 dsh plugin --profile web add /opt/dsh-loopback-pin || die "dsh: loopback-pin plugin install failed"
 

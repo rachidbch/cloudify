@@ -177,7 +177,7 @@ function cloudify_needs_compute() {
         while IFS= read -r p; do
             [[ -n "$p" ]] || continue
             # The working secrets the package itself uses (a git token).
-            working=$(_cloudify_needs_working "$word" "$where" "$CLOUDIFY_PKGS_DIR/$p/secret-needs.yaml") || exit 1
+            working=$(_cloudify_needs_working "$word" "$where" "$CLOUDIFY_PKGS_REGISTRY_DIR/$p/secret-needs.yaml") || exit 1
             while IFS=$'\x1f' read -r key kwhy kopt; do
                 [[ -n "$key" ]] && _add "$key" "$kwhy" "$kopt" working "CLOUDIFY/credentials/$key"
             done <<< "$working"

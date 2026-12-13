@@ -2,7 +2,7 @@
 # One plain ssh session to the test target: stream the tree in, run bats
 # there (non-tty => live TAP), stream it back, tear the run dir down; the
 # SSH failures keep their exit status; local staging/report failures also fail.
-# CLOUDIFY_TEST_TARGET defaults to cloudify; CLOUDIFY_PKGS_DIR selects the
+# CLOUDIFY_TEST_TARGET defaults to cloudify; CLOUDIFY_PKGS_REGISTRY_DIR selects the
 # register checkout to stage (its committed tree only).
 # Usage: tests/remote-bats.sh <name> <bats args...>
 set -euo pipefail
@@ -11,7 +11,7 @@ name=${1:?usage: tests/remote-bats.sh <name> <bats args...>}; shift
 target=${CLOUDIFY_TEST_TARGET:-cloudify}
 data_home="${XDG_DATA_HOME:-}"
 [[ "$data_home" == /* ]] || data_home="$HOME/.local/share"
-register="${CLOUDIFY_PKGS_DIR:-$data_home/cloudify/pkg}"
+register="${CLOUDIFY_PKGS_REGISTRY_DIR:-$data_home/cloudify/pkg}"
 if [[ ! -e "$register/.git" ]]; then
     printf 'Test register must be a Git checkout at %s. Clone the private GitHub register first.\n' "$register" >&2
     exit 1
@@ -42,7 +42,7 @@ ssh "root@$target" "
       tar -xf - -C \"\$d\"
       cd \"\$d\"
       export CLOUDIFY_TEST_PKGS_DIR=\"\$d/pkg\"
-      export CLOUDIFY_PKGS_DIR=\"\$CLOUDIFY_TEST_PKGS_DIR\"
+      export CLOUDIFY_PKGS_REGISTRY_DIR=\"\$CLOUDIFY_TEST_PKGS_DIR\"
       if bats${bats_args} 9>&1; then rc=0; else rc=\$?; fi
       exit \$rc
     " < "$archive" 2>&1 | tee "$report_dir/report.tap"

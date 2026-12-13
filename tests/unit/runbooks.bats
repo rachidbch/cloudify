@@ -12,7 +12,7 @@
 setup() {
     source tests/helpers/common.bash
     setup_test_env
-
+    export CLOUDIFY_RUNBOOKS_DIR="$CLOUDIFY_TMP/tool/runbooks"
     export HOME="$CLOUDIFY_TMP/home"
     export CLOUDIFY_CREDENTIALS_DIR="$CLOUDIFY_TMP/creds"
     # Remote steps need the remote sudo password (the run's needs check,
@@ -110,7 +110,7 @@ _make_runbook() {
 _declare() {
     local pkg="$1"
     shift
-    mkdir -p "$CLOUDIFY_DIR/pkg/$pkg"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/$pkg"
     decl_write "$pkg" "$@"
 }
 
@@ -341,16 +341,18 @@ EOF
     [ "$output" = "$root/one/default/runbook.md" ]
 }
 
-@test "find_app: the default root is \$CLOUDIFY_DIR/runbooks" {
-    rubric "no root argument -> the repo runbooks dir, like pkg/"
-    _make_runbook "$CLOUDIFY_DIR/runbooks/app/default/runbook.md" <<'EOF'
+@test "find_app: the default root is the script runbooks directory" {
+    rubric "without an override, runbooks resolve beside the CLI"
+    local CLOUDIFY_SCRIPT_DIR="$CLOUDIFY_TMP/tool"
+    unset CLOUDIFY_RUNBOOKS_DIR
+    _make_runbook "$CLOUDIFY_SCRIPT_DIR/runbooks/app/default/runbook.md" <<'EOF'
 ---
 targets: guest
 ---
 EOF
     run cloudify_runbook_find_app app default
     [ "$status" -eq 0 ]
-    [ "$output" = "$CLOUDIFY_DIR/runbooks/app/default/runbook.md" ]
+    [ "$output" = "$CLOUDIFY_SCRIPT_DIR/runbooks/app/default/runbook.md" ]
 }
 
 # ---------------------------------------------------------------
@@ -440,8 +442,8 @@ EOF
 
     PATH="$STUB_DIR:$PATH" run bash -c "
         export CLOUDIFY_DISABLE_COLORS=true CLOUDIFY_SKIPCREDENTIALS=true CLOUDIFY_IS_LOCAL=true
-        export CLOUDIFY_DIR='$cf' CLOUDIFY_TMP='$cf/tmp' CLOUDIFY_CREDENTIALS_DIR='$cf/creds'
-        export CLOUDIFY_PKGS_DIR='$cf/pkg'
+        export CLOUDIFY_RUNBOOKS_DIR='$cf/runbooks' CLOUDIFY_TMP='$cf/tmp' CLOUDIFY_CREDENTIALS_DIR='$cf/creds'
+        export CLOUDIFY_PKGS_REGISTRY_DIR='$cf/pkg'
         export CLOUDIFY_REMOTE_USER=root CLOUDIFY_REMOTE_PWD=test
         cd '$PWD' && bash cloudify app run demo --name demo --dry-run \
             --target guest=cloudai:xfce-test --target gateway=cloudai:guac 2>&1
@@ -482,7 +484,7 @@ EOF
 
 @test "identity: application and flavor come from the canonical path" {
     rubric "runbooks/<application>/<flavor>/runbook.md, not the front-matter deployment"
-    local f="$CLOUDIFY_DIR/runbooks/myapp/prod/runbook.md"
+    local f="$CLOUDIFY_RUNBOOKS_DIR/myapp/prod/runbook.md"
     _make_runbook "$f" <<'EOF'
 ---
 targets: guest
@@ -492,7 +494,7 @@ EOF
     [ "$status" -eq 0 ]
     [ "$output" = "$(printf 'myapp\tprod')" ]
 
-    run cloudify_runbook_identity "$f" "$CLOUDIFY_DIR/runbooks/"
+    run cloudify_runbook_identity "$f" "$CLOUDIFY_RUNBOOKS_DIR/"
     [ "$status" -eq 0 ]
     [ "$output" = "$(printf 'myapp\tprod')" ]
 
@@ -554,7 +556,7 @@ EOF
 
 @test "parse: a run/human-gate step must declare a phase" {
     rubric "run and human-gate have no default phase"
-    local f="$CLOUDIFY_DIR/runbooks/app/default/runbook.md"
+    local f="$CLOUDIFY_RUNBOOKS_DIR/app/default/runbook.md"
     _make_runbook "$f" <<'EOF'
 ---
 targets: guest
@@ -611,7 +613,7 @@ EOF
 
 @test "inputs/map: frozen flat syntax parses; a mapping input must be declared" {
     rubric "inputs: NAME[, ...] and map: PACKAGE_VAR=APPLICATION_INPUT[, ...]"
-    local f="$CLOUDIFY_DIR/runbooks/app/default/runbook.md"
+    local f="$CLOUDIFY_RUNBOOKS_DIR/app/default/runbook.md"
     _make_runbook "$f" <<'EOF'
 ---
 targets: guest
@@ -663,7 +665,7 @@ EOF
 
 @test "find_app: the canonical path is the only discoverable runbook" {
     rubric "runbooks/<application>/<flavor>/runbook.md"
-    local canonical="$CLOUDIFY_DIR/runbooks/myapp/default/runbook.md"
+    local canonical="$CLOUDIFY_RUNBOOKS_DIR/myapp/default/runbook.md"
     _make_runbook "$canonical" <<'EOF'
 ---
 targets: guest
@@ -689,16 +691,17 @@ EOF
 
 # A clean Cloudify tree: the manifest commit gate needs an identified commit.
 _clean_tree() {
-    git -C "$CLOUDIFY_DIR" init -q
-    git -C "$CLOUDIFY_DIR" -c user.email=t@t -c user.name=t add -A
-    git -C "$CLOUDIFY_DIR" -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
+    CLOUDIFY_SCRIPT_DIR="$CLOUDIFY_TMP/tool"
+    git -C "$CLOUDIFY_SCRIPT_DIR" init -q
+    git -C "$CLOUDIFY_SCRIPT_DIR" -c user.email=t@t -c user.name=t add -A
+    git -C "$CLOUDIFY_SCRIPT_DIR" -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
 }
 
 # An app runbook at the canonical path, with an install and a verify step.
 _make_app_runbook() {
     local app="$1" flavor="$2" deploy="$3" body_install="${4:-true}" body_verify="${5:-true}"
-    mkdir -p "$CLOUDIFY_DIR/runbooks/$app/$flavor"
-    cat > "$CLOUDIFY_DIR/runbooks/$app/$flavor/runbook.md" <<EOF
+    mkdir -p "$CLOUDIFY_RUNBOOKS_DIR/$app/$flavor"
+    cat > "$CLOUDIFY_RUNBOOKS_DIR/$app/$flavor/runbook.md" <<EOF
 ---
 targets: guest
 ---
@@ -715,7 +718,7 @@ EOF
 
 @test "tuple: application and flavor come from the path, name defaults to default" {
     rubric "runbooks/<application>/<flavor>/runbook.md"
-    local canonical="$CLOUDIFY_DIR/runbooks/myapp/prod/runbook.md"
+    local canonical="$CLOUDIFY_RUNBOOKS_DIR/myapp/prod/runbook.md"
     _make_runbook "$canonical" <<'EOF'
 ---
 targets: guest
@@ -734,7 +737,7 @@ EOF
     [ "$status" -ne 0 ]
 
     # A path component the identity rules reject fails closed.
-    run _cloudify_runbook_tuple_for "$CLOUDIFY_DIR/runbooks/myapp/../runbook.md"
+    run _cloudify_runbook_tuple_for "$CLOUDIFY_RUNBOOKS_DIR/myapp/../runbook.md"
     [ "$status" -ne 0 ]
 }
 
@@ -923,7 +926,7 @@ EOF
     export CLOUDIFY_STATE_DIR="$CLOUDIFY_TMP/state"
     _make_app_runbook myapp default my-dep
     _clean_tree
-    touch "$CLOUDIFY_DIR/dirty-file"
+    touch "$CLOUDIFY_RUNBOOKS_DIR/dirty-file"
 
     run cloudify_app_run myapp --target guest=cloudai:xfce-test
     [ "$status" -ne 0 ]
@@ -941,7 +944,7 @@ EOF
     rubric "no repository + CLOUDIFY_DEVELOPMENT_OVERRIDE=1 -> null, never a zero commit"
     export CLOUDIFY_STATE_DIR="$CLOUDIFY_TMP/state"
     _make_app_runbook myapp default my-dep
-    # No git init: there is no commit to prove.
+    CLOUDIFY_SCRIPT_DIR="$CLOUDIFY_TMP/tool"
     CLOUDIFY_DEVELOPMENT_OVERRIDE=1 run cloudify_app_run myapp --target guest=cloudai:xfce-test
     [ "$status" -eq 0 ]
     [ "$(cloudify_manifest_field myapp default default development_override)" = "true" ]
@@ -960,14 +963,14 @@ EOF
     run cloudify_app_run myapp --target guest=cloudai:xfce-test
     [ "$status" -eq 0 ]
     [ "$(cloudify_manifest_field myapp default default development_override)" = "false" ]
-    [[ "$(cloudify_manifest_field myapp default default application_commit)" == "$(git -C "$CLOUDIFY_DIR" rev-parse HEAD)" ]]
+    [[ "$(cloudify_manifest_field myapp default default application_commit)" == "$(git -C "$CLOUDIFY_SCRIPT_DIR" rev-parse HEAD)" ]]
     run cloudify_manifest_describe myapp default default
     [[ "$output" == *"replayable: yes"* ]]
 }
 
 @test "preflight: only the selected phases are inspected" {
     rubric "a teardown-only value cannot block an install run"
-    local f="$CLOUDIFY_DIR/runbooks/phaseapp/default/runbook.md"
+    local f="$CLOUDIFY_RUNBOOKS_DIR/phaseapp/default/runbook.md"
     _make_runbook "$f" <<'EOF'
 ---
 targets: guest
@@ -1082,7 +1085,7 @@ EOF
 
 @test "input-local-collisions: classification temporaries cannot hide ordinary input defaults" {
     rubric "new classification locals must not become application input bindings"
-    local f="$CLOUDIFY_DIR/runbooks/collision/default/runbook.md" defaults input_name
+    local f="$CLOUDIFY_RUNBOOKS_DIR/collision/default/runbook.md" defaults input_name
     export CLOUDIFY_APPLICATION=collision CLOUDIFY_FLAVOR=default CLOUDIFY_DEPLOYMENT_NAME=default
     defaults=$(cloudify_vars_app_file collision default)
     mkdir -p "$(dirname "$defaults")"

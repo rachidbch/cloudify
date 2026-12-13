@@ -113,14 +113,14 @@ ivps() {
 declare_pkg() {
     local pkg="$1"
     shift
-    mkdir -p "$CLOUDIFY_DIR/pkg/$pkg"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/$pkg"
     decl_write "$pkg" "$@"
 }
 
 recipe_for() {
     local pkg="$1"
     shift
-    printf 'pkg_depends %s\n' "$*" > "$CLOUDIFY_DIR/pkg/$pkg/install.sh"
+    printf 'pkg_depends %s\n' "$*" > "$CLOUDIFY_PKGS_REGISTRY_DIR/$pkg/install.sh"
 }
 
 set_deployment() { _cloudify_vars_file_set "$(_cloudify_deployment_config)" "$1" "$2"; }

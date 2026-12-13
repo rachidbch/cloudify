@@ -51,8 +51,8 @@ setup() {
     # Cloudify packages the results can name (is_package reads dirs).
     local p
     for p in nginx openssl curl rsync wezterm; do
-        mkdir -p "$CLOUDIFY_DIR/pkg/$p"
-        printf '1.0.0\n' > "$CLOUDIFY_DIR/pkg/$p/.version"
+        mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/$p"
+        printf '1.0.0\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/$p/.version"
     done
 
     # The deployment the worker projects onto: a proved manifest.

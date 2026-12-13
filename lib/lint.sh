@@ -10,11 +10,6 @@ set -Eeuo pipefail
 [[ -n "${_CLOUDIFY_LINT_LOADED:-}" ]] && return 0
 _CLOUDIFY_LINT_LOADED=1
 
-# _cloudify_lint_root - the tree to lint: the active CLOUDIFY_DIR, else the script's.
-_cloudify_lint_root() {
-    printf '%s\n' "${CLOUDIFY_DIR:-${CLOUDIFY_SCRIPT_DIR:-.}}"
-}
-
 # _cloudify_lint_allowlist - the variable names the remote payload forwards
 # (the envsubst list in lib/remote.sh's sync function, read from the loaded
 # function itself so the linter can never drift from the real payload).
@@ -48,7 +43,7 @@ cloudify_lint_pkg() {
     local name="${1:?usage: cloudify_lint_pkg <name>}"
     cloudify_package_exists "$name" || die "Unknown package '$name'."
     local decl rows errs=0 n _k _m secret _rest
-    decl="$CLOUDIFY_PKGS_DIR/$name/.remote-vars.yaml"
+    decl="$CLOUDIFY_PKGS_REGISTRY_DIR/$name/.remote-vars.yaml"
 
     if [[ -f "$decl" ]]; then
         rows=$(_cloudify_vars_yaml_rows "$decl") || { printf 'lint: %s: unreadable declarations\n' "$decl" >&2; return 1; }
@@ -61,7 +56,7 @@ cloudify_lint_pkg() {
         done <<< "$rows"
     fi
 
-    local needs="$CLOUDIFY_PKGS_DIR/$name/secret-needs.yaml"
+    local needs="$CLOUDIFY_PKGS_REGISTRY_DIR/$name/secret-needs.yaml"
     [[ -f "$needs" ]] && { _cloudify_lint_needs_file "$needs" "pkg/$name/secret-needs.yaml" || errs=1; }
     return "$errs"
 }
@@ -69,13 +64,12 @@ cloudify_lint_pkg() {
 # cloudify_lint_all - every package (plus Cloudify's own working-secret file)
 # and every runbook's declared inputs.
 cloudify_lint_all() {
-    local root name rb line entry errs=0
+    local root="${CLOUDIFY_SCRIPT_DIR:-.}" name rb line entry errs=0
     local -a entries=()
-    root=$(_cloudify_lint_root)
 
     [[ -f "$root/secret-needs.yaml" ]] && { _cloudify_lint_needs_file "$root/secret-needs.yaml" "secret-needs.yaml" || errs=1; }
 
-    for name in "$CLOUDIFY_PKGS_DIR"/*/; do
+    for name in "$CLOUDIFY_PKGS_REGISTRY_DIR"/*/; do
         [[ -d "$name" ]] || continue
         cloudify_lint_pkg "$(basename "$name")" || errs=1
     done

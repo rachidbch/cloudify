@@ -4,6 +4,9 @@
 setup() {
     source tests/helpers/common.bash
     setup_test_env
+    CLOUDIFY_SCRIPT_DIR="$CLOUDIFY_TMP/tool"
+    mkdir -p "$CLOUDIFY_SCRIPT_DIR/inventory/testhost/@default" \
+        "$CLOUDIFY_SCRIPT_DIR/inventory/anotherhost/@default"
 
     # Create a stub ivps binary for container operations
     STUB_DIR="$(mktemp -d)"
@@ -24,9 +27,7 @@ teardown() {
 
 # Helper: create mock inventory entries
 _create_mock_inventory() {
-    mkdir -p "$CLOUDIFY_DIR/inventory/testhost/@default"
-    mkdir -p "$CLOUDIFY_DIR/inventory/testhost/@web"
-    mkdir -p "$CLOUDIFY_DIR/inventory/anotherhost/@default"
+    mkdir -p "$CLOUDIFY_SCRIPT_DIR/inventory/testhost/@web"
 }
 
 # Helper: create an ivps stub that returns IPs
@@ -113,8 +114,8 @@ STUB
 
 @test "cloudify_list_hosts_by_tags filters by multiple tags (intersection)" {
     _create_mock_inventory
-    mkdir -p "$CLOUDIFY_DIR/inventory/testhost/@db"
-    mkdir -p "$CLOUDIFY_DIR/inventory/anotherhost/@db"
+    mkdir -p "$CLOUDIFY_SCRIPT_DIR/inventory/testhost/@db" \
+        "$CLOUDIFY_SCRIPT_DIR/inventory/anotherhost/@db"
 
     run cloudify_list_hosts_by_tags @default @db
     [ "$status" -eq 0 ]
@@ -124,7 +125,7 @@ STUB
 
 @test "cloudify_list_hosts_by_tags intersection excludes non-matching host" {
     _create_mock_inventory
-    mkdir -p "$CLOUDIFY_DIR/inventory/testhost/@db"
+    mkdir -p "$CLOUDIFY_SCRIPT_DIR/inventory/testhost/@db"
     # anotherhost does NOT have @db
 
     run cloudify_list_hosts_by_tags @default @db
@@ -136,10 +137,10 @@ STUB
 @test "multi-tag intersection sorts comm input (no warnings) and returns every match" {
     # `comm -12` requires sorted input; unsorted `find` order made it warn and
     # drop members. The two lists must DIFFER for the drop to manifest.
-    mkdir -p "$CLOUDIFY_DIR/inventory/zebra/@default" "$CLOUDIFY_DIR/inventory/zebra/@db"
-    mkdir -p "$CLOUDIFY_DIR/inventory/apple/@default" "$CLOUDIFY_DIR/inventory/apple/@db"
-    mkdir -p "$CLOUDIFY_DIR/inventory/mango/@default"
-    mkdir -p "$CLOUDIFY_DIR/inventory/kiwi/@default" "$CLOUDIFY_DIR/inventory/kiwi/@db"
+    mkdir -p "$CLOUDIFY_SCRIPT_DIR/inventory/zebra/@default" "$CLOUDIFY_SCRIPT_DIR/inventory/zebra/@db" \
+        "$CLOUDIFY_SCRIPT_DIR/inventory/apple/@default" "$CLOUDIFY_SCRIPT_DIR/inventory/apple/@db" \
+        "$CLOUDIFY_SCRIPT_DIR/inventory/mango/@default" \
+        "$CLOUDIFY_SCRIPT_DIR/inventory/kiwi/@default" "$CLOUDIFY_SCRIPT_DIR/inventory/kiwi/@db"
 
     run cloudify_list_hosts_by_tags @default @db
     [ "$status" -eq 0 ]

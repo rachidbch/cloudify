@@ -4,11 +4,10 @@ load '../helpers/report.bash'
 
 setup() {
     export HOME="$BATS_TEST_TMPDIR/home"
-    export CLOUDIFY_DIR="$BATS_TEST_TMPDIR/tool"
     export CLOUDIFY_TMP_ROOT="$BATS_TEST_TMPDIR/tmp"
     export CLOUDIFY_SKIPCREDENTIALS=true CLOUDIFY_DISABLE_COLORS=true
-    unset CLOUDIFY_PKGS_DIR XDG_DATA_HOME
-    mkdir -p "$HOME" "$CLOUDIFY_DIR/pkg/tool-only"
+    unset CLOUDIFY_PKGS_REGISTRY_DIR XDG_DATA_HOME
+    mkdir -p "$HOME"
     printf '# CLOUDIFY PATH END\n' > "$HOME/.bashrc"
 }
 
@@ -37,14 +36,14 @@ setup() {
 }
 
 @test "packages uses the home data default and honors the explicit override" {
-    rubric "Reads the default register under HOME and lets CLOUDIFY_PKGS_DIR override it"
+    rubric "Reads the default register under HOME and lets CLOUDIFY_PKGS_REGISTRY_DIR override it"
     mkdir -p "$HOME/.local/share/cloudify/pkg/default-recipe" "$BATS_TEST_TMPDIR/other/custom-recipe"
 
     run bash cloudify packages
     [ "$status" -eq 0 ]
     [[ "$output" =~ ^[[:space:]]*default-recipe[[:space:]]*$ ]]
 
-    export CLOUDIFY_PKGS_DIR="$BATS_TEST_TMPDIR/other"
+    export CLOUDIFY_PKGS_REGISTRY_DIR="$BATS_TEST_TMPDIR/other"
     run bash cloudify packages
     [ "$status" -eq 0 ]
     [[ "$output" =~ ^[[:space:]]*custom-recipe[[:space:]]*$ ]]
@@ -83,8 +82,23 @@ setup() {
     [ "$status" -eq 0 ]
     [ "$(git -C "$HOME/.local/share/cloudify/pkg" rev-parse HEAD)" = "$revision" ]
 
-    export CLOUDIFY_PKGS_DIR="$BATS_TEST_TMPDIR/ssh-register"
+    export CLOUDIFY_PKGS_REGISTRY_DIR="$BATS_TEST_TMPDIR/ssh-register"
     run bash cloudify packages clone --ssh
     [ "$status" -eq 0 ]
-    [ "$(git -C "$CLOUDIFY_PKGS_DIR" rev-parse HEAD)" = "$revision" ]
+    [ "$(git -C "$CLOUDIFY_PKGS_REGISTRY_DIR" rev-parse HEAD)" = "$revision" ]
+}
+
+@test "the renamed registry override works through the symlinked CLI without a home register" {
+    rubric "CLOUDIFY_PKGS_REGISTRY_DIR is the only package root, and the launcher resolves the real script tree"
+    local register="$BATS_TEST_TMPDIR/renamed-register"
+    local launcher="$BATS_TEST_TMPDIR/bin/cloudify"
+    mkdir -p "$register/renamed-recipe" "$BATS_TEST_TMPDIR/bin"
+    printf '# recipe\n' > "$register/renamed-recipe/init.sh"
+    ln -s "$PWD/cloudify" "$launcher"
+
+    export CLOUDIFY_PKGS_REGISTRY_DIR="$register"
+    run "$launcher" packages show renamed-recipe
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"$register/renamed-recipe/init.sh"* ]]
+    [ ! -e "$HOME/.local/share/cloudify" ]
 }

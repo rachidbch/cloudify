@@ -18,9 +18,9 @@ setup() {
     # Link the real recipes into the mock register.
     local real="${CLOUDIFY_TEST_PKGS_DIR:-$CLOUDIFY_SCRIPT_DIR/pkg}"
     for p in k3s-server k3s-agent k3s-cli; do
-        ln -s "$real/$p" "$CLOUDIFY_PKGS_DIR/$p"
+        ln -s "$real/$p" "$CLOUDIFY_PKGS_REGISTRY_DIR/$p"
     done
-    export REAL_PKG="$CLOUDIFY_PKGS_DIR"
+    export REAL_PKG="$CLOUDIFY_PKGS_REGISTRY_DIR"
 }
 
 teardown() {

@@ -35,7 +35,7 @@ teardown() {
     rubric "marked, verify-needed and plain inputs are all declared"
     local f="${CLOUDIFY_TEST_PKGS_DIR:-$CLOUDIFY_SCRIPT_DIR/pkg}/secret-probe/.remote-vars.yaml"
     subrubric "the real declaration reader accepts the file and lists all five names in order"
-    CLOUDIFY_PKGS_DIR="${CLOUDIFY_TEST_PKGS_DIR:-$CLOUDIFY_SCRIPT_DIR/pkg}" run cloudify_vars_declared_names secret-probe
+    CLOUDIFY_PKGS_REGISTRY_DIR="${CLOUDIFY_TEST_PKGS_DIR:-$CLOUDIFY_SCRIPT_DIR/pkg}" run cloudify_vars_declared_names secret-probe
     [ "$status" -eq 0 ]
     [ "$(printf '%s\n' "${lines[@]}" | cut -f1)" = "$(printf '%s\n' CLOUDIFY_PROBE_ENV_SECRET CLOUDIFY_PROBE_PROMPT_SECRET CLOUDIFY_PROBE_GENERATED_SECRET CLOUDIFY_PROBE_PLAIN)" ]
     grep -q '^CLOUDIFY_PROBE_ENV_SECRET: .*secret: true.*needed_for: \[install, verify\]' "$f"

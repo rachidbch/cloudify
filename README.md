@@ -23,8 +23,8 @@ Cloudify installs development tools and system packages on Ubuntu/Debian machine
 
 ```bash
 # Clone and link
-git clone https://github.com/rachidbch/cloudify.git ~/cloudify
-sudo ln -sfn ~/cloudify/cloudify /usr/local/bin/cloudify
+git clone https://github.com/rachidbch/cloudify.git
+sudo ln -sfn "$PWD/cloudify/cloudify" /usr/local/bin/cloudify
 
 # After configuring GitHub access for the private recipe register
 cloudify packages clone
@@ -149,8 +149,8 @@ eval "$(cloudify node use cloudai)"   # sets CLOUDIFY_NODE in this shell
 
 Cloudify reads package recipes from the `rachidbch/cloudify-pkgs` checkout.
 The default is `$XDG_DATA_HOME/cloudify/pkg`, or `~/.local/share/cloudify/pkg` if `XDG_DATA_HOME` is unset, empty or relative.
-Set `CLOUDIFY_PKGS_DIR` to use another checkout.
-`CLOUDIFY_DIR` identifies the tool checkout, and ivps inventory holds the deployment records.
+Set `CLOUDIFY_PKGS_REGISTRY_DIR` to use another checkout.
+Deployment records live in the ivps inventory.
 
 Clone the register on the controller and each target using the account that runs Cloudify there.
 `cloudify packages clone` uses Git's HTTPS authentication.
@@ -161,7 +161,7 @@ On an existing host, stage the register with Git before upgrading the tool:
 git clone https://github.com/rachidbch/cloudify-pkgs.git "$HOME/.local/share/cloudify/pkg"
 ```
 
-Adjust the destination for `XDG_DATA_HOME` or `CLOUDIFY_PKGS_DIR`, or use `git@github.com:rachidbch/cloudify-pkgs.git` with a configured SSH identity.
+Adjust the destination for `XDG_DATA_HOME` or `CLOUDIFY_PKGS_REGISTRY_DIR`, or use `git@github.com:rachidbch/cloudify-pkgs.git` with a configured SSH identity.
 Stage and check the checkout on every existing host before the read-side change reaches the tool branch those hosts fetch automatically.
 After upgrading, run `cloudify packages` there and check the package list before routing deployment traffic to that host.
 The remote bootstrap still updates the tool checkout.
@@ -352,8 +352,7 @@ command line, and the replay's own snapshot records the values it replayed.
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `CLOUDIFY_TMP` | `/tmp/cloudify` | Temp directory for logs, exit code files, and backups. |
-| `CLOUDIFY_DIR` | `~/cloudify` | Path to the tool checkout, including its host inventory and runbooks. |
-| `CLOUDIFY_PKGS_DIR` | `$XDG_DATA_HOME/cloudify/pkg`, with `$HOME/.local/share` as the data-home default | Path to the package register checkout. |
+| `CLOUDIFY_PKGS_REGISTRY_DIR` | `$XDG_DATA_HOME/cloudify/pkg`, with `$HOME/.local/share` as the data-home default | Path to the package register checkout. |
 | `CLOUDIFY_CREDENTIALS_DIR` | `~/.config/cloudify` | XDG config directory for credentials + pkg config. |
 | `CLOUDIFY_CREDENTIALS_FILE` | `~/.config/cloudify/credentials` | System credentials file (`chmod 600`). |
 | `CLOUDIFY_SKIPCREDENTIALS` | `false` | Skip credential loading in automated contexts. |
@@ -548,7 +547,7 @@ task lint               # Run shellcheck locally
 
 The canary exercises the local CLI and Docker stack inside the test host; payload forwarding and inventory behavior have separate tests.
 It refuses leftover Guacamole state; clean it explicitly before a fresh test ladder, never during one.
-The runner archives a clean register checkout from `CLOUDIFY_PKGS_DIR` or its XDG default and sends its committed revision with the tool and tests in the same SSH session.
+The runner archives a clean register checkout from `CLOUDIFY_PKGS_REGISTRY_DIR` or its XDG default and sends its committed revision with the tool and tests in the same SSH session.
 Use `task test-register` to verify recipe and fixture discovery against that register revision.
 Reports are retained under `results/<suite>.<unique>/report.tap`; `results/<suite>.tap` points to the latest.
 The remaining legacy integration/snapshot tasks still need transport conversion before use; they are not an approved route around the single-SSH rule.

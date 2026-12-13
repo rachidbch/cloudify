@@ -24,8 +24,8 @@ function cloudify_clone_package_register() {
         --ssh:1) url=git@github.com:rachidbch/cloudify-pkgs.git ;;
         *) die "Usage: cloudify packages clone [--ssh]" ;;
     esac
-    mkdir -p -- "$(dirname -- "$CLOUDIFY_PKGS_DIR")"
-    command git clone -- "$url" "$CLOUDIFY_PKGS_DIR"
+    mkdir -p -- "$(dirname -- "$CLOUDIFY_PKGS_REGISTRY_DIR")"
+    command git clone -- "$url" "$CLOUDIFY_PKGS_REGISTRY_DIR"
 }
 
 # Does a package exist ?
@@ -38,11 +38,11 @@ function cloudify_is_package() {
 }
 
 function _cloudify_register_packages() {
-    find -H "$CLOUDIFY_PKGS_DIR" -mindepth 1 -maxdepth 1 -type d ! -name '.*' -printf '%f\n'
+    find -H "$CLOUDIFY_PKGS_REGISTRY_DIR" -mindepth 1 -maxdepth 1 -type d ! -name '.*' -printf '%f\n'
 }
 
 function _cloudify_register_tags() (
-    cd -- "$CLOUDIFY_PKGS_DIR" || return
+    cd -- "$CLOUDIFY_PKGS_REGISTRY_DIR" || return
     find . -mindepth 1 -maxdepth 2 -name '.*' -prune -o -path './*/*' -name "$1" -printf '%P\n'
 )
 
@@ -180,7 +180,7 @@ function cloudify_package_recipe_path() {
     distro=$(cloudify_osdetect --distro)
     version=$(cloudify_osdetect --version)
     local explicit_filename="${2:-}"
-    local dir="$CLOUDIFY_PKGS_DIR/$pkg"
+    local dir="$CLOUDIFY_PKGS_REGISTRY_DIR/$pkg"
 
     # Filenames to try: explicit (e.g. configure.sh), or install.sh preferred
     # for split pkgs with init.sh as legacy fallback (ADR-008 back-compat).

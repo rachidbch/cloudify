@@ -10,6 +10,7 @@
 setup() {
     source tests/helpers/common.bash
     setup_test_env
+    export CLOUDIFY_RUNBOOKS_DIR="$CLOUDIFY_TMP/runbooks"
 
     export HOME="$CLOUDIFY_TMP/home"
     export CLOUDIFY_CREDENTIALS_DIR="$CLOUDIFY_TMP/creds"
@@ -274,7 +275,7 @@ EOF
 
 @test "execute: the snapshot adds declared names and keeps every deployment key" {
     rubric "resolver view built once per run: adds the package name, corrects the env name, drops no deployment line"
-    mkdir -p "$CLOUDIFY_DIR/pkg/demo"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/demo"
     decl_write demo 'PKG_ONLY' 'ENV_WINS'
     cloudify_vars_pkg_write demo PKG_ONLY from-package
     export CLOUDIFY_APPLICATION=execapp CLOUDIFY_FLAVOR=default CLOUDIFY_DEPLOYMENT_NAME=exec-add
@@ -312,7 +313,7 @@ EOF
 @test "execute: a canonical bare run selects install+verify; --yes never reaches teardown" {
     export CLOUDIFY_APPLICATION=execapp CLOUDIFY_FLAVOR=default CLOUDIFY_DEPLOYMENT_NAME=exec-add
     rubric "bare run = install then verify; teardown only with --phase teardown"
-    local rb="$CLOUDIFY_DIR/runbooks/app/default/runbook.md"
+    local rb="$CLOUDIFY_RUNBOOKS_DIR/app/default/runbook.md"
     _make_runbook "$rb" <<'EOF'
 ---
 targets: guest
@@ -340,7 +341,7 @@ EOF
 @test "phase selection: --phase verify re-runs only the verify steps, read-only" {
     export CLOUDIFY_APPLICATION=execapp CLOUDIFY_FLAVOR=default CLOUDIFY_DEPLOYMENT_NAME=exec-phase
     rubric "the drift check: verify steps only, no mutating step runs"
-    local rb="$CLOUDIFY_DIR/runbooks/execapp/default/runbook.md"
+    local rb="$CLOUDIFY_RUNBOOKS_DIR/execapp/default/runbook.md"
     _make_runbook "$rb" <<'EOF'
 ---
 targets: guest
@@ -363,7 +364,7 @@ EOF
 
 @test "execute: classified secrets are **** in the run snapshot - no literal, other values as before" {
     rubric "snapshots carry **** for classified names, like records (ADR-047)"
-    mkdir -p "$CLOUDIFY_DIR/pkg/demo"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/demo"
     decl_write demo 'secret DB_PASSWORD' 'PLAIN_SETTING'
     export CLOUDIFY_APPLICATION=execapp CLOUDIFY_FLAVOR=default CLOUDIFY_DEPLOYMENT_NAME=exec-mask
     export DB_PASSWORD=snap-s3cret-literal PLAIN_SETTING=visible

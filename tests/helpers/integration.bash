@@ -10,7 +10,6 @@ load '/usr/lib/bats/bats-file/load'
 # Setup integration test environment pointing to the real cloudify repo
 setup_integration_env() {
     # Point to the real cloudify repo in the container
-    export CLOUDIFY_DIR="/root/cloudify"
     export CLOUDIFY_SCRIPT_DIR="/root/cloudify"
     export CLOUDIFY_TMP="$(mktemp -d /tmp/cloudify_int_test.XXXXXX)"
     mkdir -p "$CLOUDIFY_TMP/backup"

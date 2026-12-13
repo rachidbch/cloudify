@@ -731,8 +731,7 @@ It does not prove remote dispatch or inventory recording; transport, state, and 
 
 The package register is a separate Git checkout whose visible root directories contain the recipes, tags, and recipe metadata.
 Controllers and target hosts read the register at `$XDG_DATA_HOME/cloudify/pkg` by default, using `$HOME/.local/share` when the data-home value is unset, empty or relative.
-`CLOUDIFY_PKGS_DIR` overrides the checkout path for the account running Cloudify.
-`CLOUDIFY_DIR` identifies the tool checkout.
+`CLOUDIFY_PKGS_REGISTRY_DIR` overrides the checkout path for the account running Cloudify.
 Configuration uses its existing XDG config root and deployment records live in the ivps inventory.
 
 Package operations require a register checkout and report the authenticated clone command when the directory is missing.

@@ -367,7 +367,7 @@ cloudify_vars_global_write() {
 function cloudify_vars_decl_file() {
     local pkg="${1:-}" dir
     cloudify_package_exists "$pkg" || return 0
-    dir="$CLOUDIFY_PKGS_DIR/$pkg"
+    dir="$CLOUDIFY_PKGS_REGISTRY_DIR/$pkg"
     [[ -f "$dir/.remote-vars" ]] \
         && die "vars: $dir/.remote-vars uses the retired flat format; convert it to .remote-vars.yaml (see README.md, \".remote-vars.yaml\")."
     [[ -f "$dir/.remote-vars.yaml" ]] && printf '%s\n' "$dir/.remote-vars.yaml"
@@ -482,13 +482,13 @@ function cloudify_vars_declared_names() {
 # Explicit markers only; without a package, scan declaration files once for display.
 _cloudify_vars_secret_names() {
     local pkg="${1:-}" decl dir rows name _k _m secret _rest
-    [[ -n "${CLOUDIFY_PKGS_DIR:-}" ]] || return 0
+    [[ -n "${CLOUDIFY_PKGS_REGISTRY_DIR:-}" ]] || return 0
     local -a declarations=()
     if [[ -n "$pkg" ]]; then
         decl=$(cloudify_vars_decl_file "$pkg") || exit 1
         declarations=("$decl")
     else
-        for dir in "$CLOUDIFY_PKGS_DIR"/*/; do
+        for dir in "$CLOUDIFY_PKGS_REGISTRY_DIR"/*/; do
             decl=$(cloudify_vars_decl_file "$(basename "$dir")") || exit 1
             declarations+=("$decl")
         done

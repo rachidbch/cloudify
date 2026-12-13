@@ -9,6 +9,7 @@
 ## 2026-12-14 - Cloudai release prepared
 
 - Set the tool release to `1.0.0` for the register prerequisite and scoped installation to Cloudai's tool and register checkouts (XDG package register, ADR-048).
+- Named `CLOUDIFY_PKGS_REGISTRY_DIR` as the register override and removed the separate tool-directory setting (XDG package register, ADR-048).
 
 ## 2026-12-13 — Skills carry a tracked version stamp (~/AGENTS.md skill rule)
 

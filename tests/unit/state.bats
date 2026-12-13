@@ -13,6 +13,7 @@
 setup() {
     source tests/helpers/common.bash
     setup_test_env
+    export CLOUDIFY_RUNBOOKS_DIR="$CLOUDIFY_TMP/runbooks"
 
     export HOME="$CLOUDIFY_TMP/home"
     mkdir -p "$HOME"
@@ -226,8 +227,8 @@ _reference_check() {
 
 @test "manifest rebuild: a lost manifest is recovered from events and the runbook" {
     rubric "never fatal, never a source - and never invented bindings"
-    mkdir -p "$CLOUDIFY_DIR/runbooks/app/default"
-    printf -- '---\ntargets: guest\n---\n\n# rb\n' > "$CLOUDIFY_DIR/runbooks/app/default/runbook.md"
+    mkdir -p "$CLOUDIFY_RUNBOOKS_DIR/app/default"
+    printf -- '---\ntargets: guest\n---\n\n# rb\n' > "$CLOUDIFY_RUNBOOKS_DIR/app/default/runbook.md"
     cloudify_manifest_write app default prod "" "" true "$BINDINGS"
     local evdir m
     m=$(cloudify_state_manifest_file app default prod)

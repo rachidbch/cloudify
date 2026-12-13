@@ -88,10 +88,9 @@ _CLOUDIFY_RUNBOOK_PHASES=(install reconfigure verify teardown)
 
 #== Internals ==
 
-# _cloudify_runbook_root — the runbooks tree, resolved like `pkg/`
-# (${CLOUDIFY_DIR}/runbooks). CLOUDIFY_RUNBOOKS_DIR overrides it for tests.
+# _cloudify_runbook_root - the tool's runbooks directory, with a test override.
 function _cloudify_runbook_root() {
-    local root="${CLOUDIFY_RUNBOOKS_DIR:-${CLOUDIFY_DIR:-$HOME/cloudify}/runbooks}"
+    local root="${CLOUDIFY_RUNBOOKS_DIR:-$CLOUDIFY_SCRIPT_DIR/runbooks}"
     printf '%s\n' "${root%/}"
 }
 
@@ -827,8 +826,8 @@ function _cloudify_runbook_tuple_for() {
     printf '%s\t%s\t%s\n' "$app" "$flavor" "$name"
 }
 
-# _cloudify_runbook_source_commit - the commit of the runbook and recipes in
-# use, plus whether it is a development override: print "dev\tcommit", dev
+# _cloudify_runbook_source_commit - the tool checkout commit and whether a
+# development override is active: print "dev\tcommit", dev
 # first so a null commit is a trailing empty field rather than a leading one
 # (a leading empty field would be eaten by `read`'s IFS handling). A dirty
 # or unidentified tree dies unless CLOUDIFY_DEVELOPMENT_OVERRIDE=1 is set, in
@@ -836,7 +835,7 @@ function _cloudify_runbook_tuple_for() {
 # none) with development_override=true and the deployment is labelled
 # unreproducible. A dirty deployment is never presented as replayable.
 function _cloudify_runbook_source_commit() {
-    local dir="${CLOUDIFY_DIR:-}" commit dev="false"
+    local dir="${CLOUDIFY_SCRIPT_DIR:-}" commit dev="false"
     commit=$(cloudify_commit_of "$dir")
     if [[ "${CLOUDIFY_DEVELOPMENT_OVERRIDE:-}" == "1" ]]; then
         # Forced, not fallback: pushing the current tree to a host is the

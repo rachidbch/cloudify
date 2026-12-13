@@ -48,7 +48,7 @@ setup() {
     _fake_ivps
 
     # One cloudify package with the declared names the tests use.
-    mkdir -p "$CLOUDIFY_DIR/pkg/nginx"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/nginx"
     decl_write nginx 'PORT=' 'MODE=' 'TOKEN=' 'TOKREF=' 'ASET=' 'BSTORE='
 
     export CLOUDIFY_CONTEXT_FILE="$CLOUDIFY_TMP/ctx"

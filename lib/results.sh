@@ -44,7 +44,7 @@ _CLOUDIFY_RESULTS_LOADED=1
 function _cloudify_result_version_of() {
     local pkg="${1:-}" token=""
     cloudify_package_exists "$pkg" || { printf 'unknown'; return 0; }
-    token=$(head -n 1 "$CLOUDIFY_PKGS_DIR/$pkg/.version" 2>/dev/null || true)
+    token=$(head -n 1 "$CLOUDIFY_PKGS_REGISTRY_DIR/$pkg/.version" 2>/dev/null || true)
     token="${token#"${token%%[![:space:]]*}"}"   # strip leading whitespace
     token="${token%"${token##*[![:space:]]}"}"   # strip trailing whitespace
     if [[ -n "$token" && "$token" =~ ^[A-Za-z0-9._+~:-]+$ ]]; then
@@ -63,7 +63,7 @@ function _cloudify_result_version_of() {
 function _cloudify_result_instance_of() {
     local pkg="${1:-}" var val
     cloudify_package_exists "$pkg" || { printf 'default'; return 0; }
-    var=$(cat "$CLOUDIFY_PKGS_DIR/$pkg/.package-instance" 2>/dev/null || true)
+    var=$(cat "$CLOUDIFY_PKGS_REGISTRY_DIR/$pkg/.package-instance" 2>/dev/null || true)
     var=$(printf '%s' "$var" | tr -d '[:space:]')
     if [[ -z "$var" ]]; then
         printf 'default'

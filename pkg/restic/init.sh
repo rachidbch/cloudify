@@ -23,7 +23,8 @@ pkg_install_release restic "restic/restic"
 
 PKG_DEBUG "Creating /usr/local/bin/resticfy file"
 #  Ensure it's owned by root:root and it can be executed by everybody but not modified or read
-sudo cp "$HOME/cloudify/pkg/restic/resticfy" /usr/local/bin/resticfy
+sudo cp "${BASH_SOURCE[0]%/*}/resticfy" /usr/local/bin/resticfy \
+    || die "restic: could not copy resticfy"
 sudo chown root:root /usr/local/bin/resticfy
 sudo chmod 711 /usr/local/bin/resticfy
 PKG_DEBUG "Created /usr/local/bin/resticfy file"

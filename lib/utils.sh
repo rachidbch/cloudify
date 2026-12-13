@@ -157,17 +157,17 @@ function cloudify_init_log() {
 _CLOUDIFY_REGISTER_HTTPS=https://github.com/rachidbch/cloudify-pkgs.git
 
 function cloudify_require_package_register() {
-    [[ -d "$CLOUDIFY_PKGS_DIR" ]] && return 0
-    printf 'Package register is missing at %s. GitHub authentication is required for this private repo.\n' "$CLOUDIFY_PKGS_DIR" >&2
-    printf 'Clone it with: git clone %s %q\n' "$_CLOUDIFY_REGISTER_HTTPS" "$CLOUDIFY_PKGS_DIR" >&2
+    [[ -d "$CLOUDIFY_PKGS_REGISTRY_DIR" ]] && return 0
+    printf 'Package register is missing at %s. GitHub authentication is required for this private repo.\n' "$CLOUDIFY_PKGS_REGISTRY_DIR" >&2
+    printf 'Clone it with: git clone %s %q\n' "$_CLOUDIFY_REGISTER_HTTPS" "$CLOUDIFY_PKGS_REGISTRY_DIR" >&2
     return 1
 }
 
 # Register entries are visible directories directly under the checkout root.
 function cloudify_package_exists() {
     local name="${1:-}"
-    [[ -n "${CLOUDIFY_PKGS_DIR:-}" && -n "$name" && "$name" != .* &&
-        "$name" != */* && -d "$CLOUDIFY_PKGS_DIR/$name" ]]
+    [[ -n "${CLOUDIFY_PKGS_REGISTRY_DIR:-}" && -n "$name" && "$name" != .* &&
+        "$name" != */* && -d "$CLOUDIFY_PKGS_REGISTRY_DIR/$name" ]]
 }
 
 # Print messages with colors

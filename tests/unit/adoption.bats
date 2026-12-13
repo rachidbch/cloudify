@@ -8,6 +8,7 @@ source tests/helpers/common.bash
 
 setup() {
     setup_test_env
+    export CLOUDIFY_RUNBOOKS_DIR="$CLOUDIFY_TMP/runbooks"
 
     export HOME="$CLOUDIFY_TMP/home"
     mkdir -p "$HOME"
@@ -31,12 +32,12 @@ setup() {
     source lib/runbooks.sh
     source lib/adoption.sh
 
-    mkdir -p "$CLOUDIFY_DIR/pkg/affine"
-    printf '1.1.0\n' > "$CLOUDIFY_DIR/pkg/affine/.version"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/affine"
+    printf '1.1.0\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/affine/.version"
 
     # The runbook the deployment identity hangs from: one target slot.
-    mkdir -p "$CLOUDIFY_DIR/runbooks/affine/default"
-    cat > "$CLOUDIFY_DIR/runbooks/affine/default/runbook.md" <<'RB'
+    mkdir -p "$CLOUDIFY_RUNBOOKS_DIR/affine/default"
+    cat > "$CLOUDIFY_RUNBOOKS_DIR/affine/default/runbook.md" <<'RB'
 ---
 targets: server
 ---

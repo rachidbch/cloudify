@@ -334,15 +334,15 @@ MOCK
 
 @test "pkg_depends isolates recipe failures in subshell" {
     # Create a mock cloudify package with a failing recipe
-    mkdir -p "$CLOUDIFY_DIR/pkg/testfailpkg"
-    echo 'exit 1' > "$CLOUDIFY_DIR/pkg/testfailpkg/init.sh"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/testfailpkg"
+    echo 'exit 1' > "$CLOUDIFY_PKGS_REGISTRY_DIR/testfailpkg/init.sh"
 
     # Mock cloudify_is_package to return true for testfailpkg
     cloudify_is_package() { [[ "$1" == "testfailpkg" ]]; }
     # Mock cloudify_package_has_recipe
     cloudify_package_has_recipe() { [[ "$1" == "testfailpkg" ]]; }
     # Mock cloudify_package_recipe_path
-    cloudify_package_recipe_path() { echo "$CLOUDIFY_DIR/pkg/$1/init.sh"; }
+    cloudify_package_recipe_path() { echo "$CLOUDIFY_PKGS_REGISTRY_DIR/$1/init.sh"; }
 
     # Also test that subsequent packages are still attempted
     local install_log="$CLOUDIFY_TMP/install_log"
@@ -385,15 +385,15 @@ MOCK
 
 @test "pkg_depends collects error when .script copy fails" {
     # Create a mock cloudify package with a succeeding recipe and a .script file
-    mkdir -p "$CLOUDIFY_DIR/pkg/scriptpkg"
-    echo 'exit 0' > "$CLOUDIFY_DIR/pkg/scriptpkg/init.sh"
-    echo '#!/bin/bash' > "$CLOUDIFY_DIR/pkg/scriptpkg/mytool.script"
-    chmod +x "$CLOUDIFY_DIR/pkg/scriptpkg/mytool.script"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/scriptpkg"
+    echo 'exit 0' > "$CLOUDIFY_PKGS_REGISTRY_DIR/scriptpkg/init.sh"
+    echo '#!/bin/bash' > "$CLOUDIFY_PKGS_REGISTRY_DIR/scriptpkg/mytool.script"
+    chmod +x "$CLOUDIFY_PKGS_REGISTRY_DIR/scriptpkg/mytool.script"
 
     # Mock package discovery
     cloudify_is_package() { [[ "$1" == "scriptpkg" ]]; }
     cloudify_package_has_recipe() { [[ "$1" == "scriptpkg" ]]; }
-    cloudify_package_recipe_path() { echo "$CLOUDIFY_DIR/pkg/$1/init.sh"; }
+    cloudify_package_recipe_path() { echo "$CLOUDIFY_PKGS_REGISTRY_DIR/$1/init.sh"; }
 
     # Override cp to simulate failure when copying .script files to CLOUDIFY_LOCAL_BIN
     cp() {
@@ -413,12 +413,12 @@ MOCK
 # Helper: stub package discovery so verify.sh resolution works on the test pkg dir.
 _stub_pkg_path() {
     cloudify_is_package() { [[ "$1" == "$1" ]]; }
-    cloudify_package_recipe_path() { echo "$CLOUDIFY_DIR/pkg/$1/init.sh"; }
+    cloudify_package_recipe_path() { echo "$CLOUDIFY_PKGS_REGISTRY_DIR/$1/init.sh"; }
 }
 
 @test "_cloudify_run_verify returns 0 when package has no verify.sh" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/noverify"
-    echo '# recipe' > "$CLOUDIFY_DIR/pkg/noverify/init.sh"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/noverify"
+    echo '# recipe' > "$CLOUDIFY_PKGS_REGISTRY_DIR/noverify/init.sh"
     _stub_pkg_path
 
     run _cloudify_run_verify noverify
@@ -426,9 +426,9 @@ _stub_pkg_path() {
 }
 
 @test "_cloudify_run_verify returns 0 when verify.sh passes" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/goodpkg"
-    echo '# recipe' > "$CLOUDIFY_DIR/pkg/goodpkg/init.sh"
-    cat > "$CLOUDIFY_DIR/pkg/goodpkg/verify.sh" <<'EOF'
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/goodpkg"
+    echo '# recipe' > "$CLOUDIFY_PKGS_REGISTRY_DIR/goodpkg/init.sh"
+    cat > "$CLOUDIFY_PKGS_REGISTRY_DIR/goodpkg/verify.sh" <<'EOF'
 pkg_verify() { return 0; }
 EOF
     _stub_pkg_path
@@ -438,9 +438,9 @@ EOF
 }
 
 @test "_cloudify_run_verify returns 1 on timeout when verify.sh always fails" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/badpkg"
-    echo '# recipe' > "$CLOUDIFY_DIR/pkg/badpkg/init.sh"
-    cat > "$CLOUDIFY_DIR/pkg/badpkg/verify.sh" <<'EOF'
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/badpkg"
+    echo '# recipe' > "$CLOUDIFY_PKGS_REGISTRY_DIR/badpkg/init.sh"
+    cat > "$CLOUDIFY_PKGS_REGISTRY_DIR/badpkg/verify.sh" <<'EOF'
 pkg_verify() { return 1; }
 EOF
     _stub_pkg_path
@@ -452,10 +452,10 @@ EOF
 }
 
 @test "_cloudify_run_verify retries then succeeds" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/slowpkg"
-    echo '# recipe' > "$CLOUDIFY_DIR/pkg/slowpkg/init.sh"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/slowpkg"
+    echo '# recipe' > "$CLOUDIFY_PKGS_REGISTRY_DIR/slowpkg/init.sh"
     # verify.sh succeeds once the on-disk counter reaches 2.
-    cat > "$CLOUDIFY_DIR/pkg/slowpkg/verify.sh" <<'EOF'
+    cat > "$CLOUDIFY_PKGS_REGISTRY_DIR/slowpkg/verify.sh" <<'EOF'
 pkg_verify() {
     local sf="${PKG_VERIFY_STATE:?}"
     local n
@@ -480,10 +480,10 @@ EOF
 }
 
 @test "_cloudify_run_verify loads pkgs/<pkg>.yaml vars (localhost)" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/cfgpkg"
-    echo '# recipe' > "$CLOUDIFY_DIR/pkg/cfgpkg/init.sh"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/cfgpkg"
+    echo '# recipe' > "$CLOUDIFY_PKGS_REGISTRY_DIR/cfgpkg/init.sh"
     # verify.sh reads a var that should come from the pkg yaml
-    cat > "$CLOUDIFY_DIR/pkg/cfgpkg/verify.sh" <<'EOF'
+    cat > "$CLOUDIFY_PKGS_REGISTRY_DIR/cfgpkg/verify.sh" <<'EOF'
 pkg_verify() {
     [[ "${TEST_VERIFY_VAR:-}" == "from-yaml" ]] || return 1
 }
@@ -503,9 +503,9 @@ EOF
 }
 
 @test "cloudify_package_verify_path returns path when verify.sh exists" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/withver"
-    echo '# recipe' > "$CLOUDIFY_DIR/pkg/withver/init.sh"
-    echo 'pkg_verify() { :; }' > "$CLOUDIFY_DIR/pkg/withver/verify.sh"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/withver"
+    echo '# recipe' > "$CLOUDIFY_PKGS_REGISTRY_DIR/withver/init.sh"
+    echo 'pkg_verify() { :; }' > "$CLOUDIFY_PKGS_REGISTRY_DIR/withver/verify.sh"
     _stub_pkg_path
 
     run cloudify_package_verify_path withver
@@ -514,8 +514,8 @@ EOF
 }
 
 @test "cloudify_package_verify_path fails when no verify.sh" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/nover2"
-    echo '# recipe' > "$CLOUDIFY_DIR/pkg/nover2/init.sh"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/nover2"
+    echo '# recipe' > "$CLOUDIFY_PKGS_REGISTRY_DIR/nover2/init.sh"
     _stub_pkg_path
 
     run cloudify_package_verify_path nover2

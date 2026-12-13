@@ -162,6 +162,7 @@ git clone https://github.com/rachidbch/cloudify-pkgs.git "$HOME/.local/share/clo
 ```
 
 Adjust the destination for `XDG_DATA_HOME` or `CLOUDIFY_PKGS_DIR`, or use `git@github.com:rachidbch/cloudify-pkgs.git` with a configured SSH identity.
+Stage and check the checkout on every existing host before the read-side change reaches the tool branch those hosts fetch automatically.
 After upgrading, run `cloudify packages` there and check the package list before routing deployment traffic to that host.
 The remote bootstrap still updates the tool checkout.
 Update the register through Git under the same account and keep it paired with a tool version that supports its recipes.

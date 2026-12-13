@@ -62,7 +62,7 @@ function _cloudify_result_version_of() {
 # any dispatch, so those render `unknown` here - never a guessed key.
 function _cloudify_result_instance_of() {
     local pkg="${1:-}" var val
-    cloudify_package_exists "$pkg" || return 0
+    cloudify_package_exists "$pkg" || { printf 'default'; return 0; }
     var=$(cat "$CLOUDIFY_PKGS_DIR/$pkg/.package-instance" 2>/dev/null || true)
     var=$(printf '%s' "$var" | tr -d '[:space:]')
     if [[ -z "$var" ]]; then

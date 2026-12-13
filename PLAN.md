@@ -19,7 +19,7 @@ Files hold defaults; the environment supplies values; inventory records applied 
 
 - [x] Prepare the read-side change and review it against the private package register.
 - [ ] Choose GitHub access for each provisioning host and the release version before merge and deployment.
-- [ ] Verify the register from the account that runs Cloudify on each existing host before upgrading that host.
+- [ ] Verify the register from the account that runs Cloudify on every existing host before merging into the tool branch those hosts fetch automatically.
 - [ ] After the read side is deployed and verified, remove the duplicate tool-repo recipes.
 
 The read-side change keeps the variable ladder, declaration shapes, dispatch context ownership, payload bytes, and payload transport as specified in `docs/FRAGILE.md`.

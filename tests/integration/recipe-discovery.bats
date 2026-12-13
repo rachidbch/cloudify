@@ -33,7 +33,7 @@ setup() {
     [[ "$output" == *"$CLOUDIFY_PKGS_DIR/fixture-dep-split/install.sh"* ]]
     [[ "$output" == *"$CLOUDIFY_PKGS_DIR/fixture-uninstall/install.sh"* ]]
 
-    run bash cloudify vars declared fixture-split
+    run bash cloudify vars declared fixture-split --sources
     [ "$status" -eq 0 ]
     [[ "$output" == *"secret K3S_TOKEN"* ]]
 }

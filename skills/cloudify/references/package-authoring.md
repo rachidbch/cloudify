@@ -1,19 +1,21 @@
 # Authoring a Cloudify Package
 
-A package is a directory under `pkg/<name>/`.
+A package is a visible directory `<name>/` at the root of the private `rachidbch/cloudify-pkgs` registry, cloned at `$XDG_DATA_HOME/cloudify/pkg` (default `~/.local/share/cloudify/pkg`, override `CLOUDIFY_PKGS_REGISTRY_DIR`). Root files (`README.md`, `HISTORY.md`, `ADR.md`) and hidden directories (`.git`) are ignored.
 
-> **Path note:** recipes currently live in `~/PROJECTS/PROD/cloudify/pkg/`; a future refactor moves them to `$XDG_DATA_HOME/cloudify/pkg/`. Author portably — the `pkg_*` API isolates you from the path, so recipes won't need rewriting when it moves.
+The tool repo (`rachidbch/cloudify`) owns the `pkg_*` API (`lib/package-api.sh`) and no longer ships recipes. Edit recipes in the registry checkout, resolve bundled files beside the script via `${BASH_SOURCE[0]%/*}`, and push the registry before the tool when both change.
 
 ## Layout
 
 ```
-pkg/<name>/
-├── init.sh        # REQUIRED — install recipe
-├── verify.sh      # OPTIONAL — defines pkg_verify() (see below)
-└── @<tag>         # OPTIONAL — empty tag file: @default, @web, #linux, ...
+<name>/            # at the package registry root
+├── init.sh        # REQUIRED (or install.sh + configure.sh for split pkgs)
+├── .version       # REQUIRED - one-line declared version (e.g. 1.0.0)
+├── verify.sh      # OPTIONAL - defines pkg_verify() (see below)
+├── uninstall.sh   # OPTIONAL - teardown leg
+└── @<tag>         # OPTIONAL - empty tag file: @default, @web, #linux, ...
 ```
 
-Create the dir + `init.sh`, then `cloudify install <name>` to test locally.
+Create `<name>/` + `init.sh` + `.version` in the registry checkout, then `cloudify install <name>` to test locally.
 
 ## Recipes
 
@@ -55,7 +57,7 @@ curl -fsSL https://example.com/install.sh | bash
 | `pkg_in_startuprc <line>` | add line to ~/.bashrc (deduped) |
 | `PKG_DEBUG <msg>` | debug print when `DEBUG=true` |
 
-`pkg_depends` checks for a cloudify recipe (`pkg/<name>/init.sh`) first; if none, falls back to `pkg_apt_install`. So `pkg_depends git jq bat` works for mixed cloudify/apt deps.
+`pkg_depends` checks for a cloudify recipe in the package registry (`<name>/install.sh` or `<name>/init.sh`) first; if none, falls back to `pkg_apt_install`. So `pkg_depends git jq bat` works for mixed cloudify/apt deps.
 
 ## Install guards (stateful packages)
 
@@ -96,7 +98,7 @@ fi
 Makes `cloudify install` block until healthy. Sourced in a **clean subshell** (exported env + on-disk state only — never recipe locals) by a retry loop after the recipe runs.
 
 ```bash
-# pkg/hermes-dashboard/verify.sh
+# hermes-dashboard/verify.sh
 pkg_verify() {
     local port="${HERMES_DASHBOARD_PORT:-9119}"
     systemctl --user is-active hermes-dashboard >/dev/null 2>&1 || return 1
@@ -119,19 +121,19 @@ Timeout via `pkgs/<pkg>.yaml`: `PKG_VERIFY_TIMEOUT: 120`.
 ## Tags
 
 ```bash
-touch pkg/mytool/@default      # auto-installed with `cloudify install default`
-touch pkg/mytool/@web          # grouping
-touch pkg/mytool/#linux        # platform filter
+touch mytool/@default      # auto-installed with `cloudify install default`
+touch mytool/@web          # grouping
+touch mytool/#linux        # platform filter
 ```
 
 ## Workflow
 
-1. `mkdir pkg/<name>` + write `pkg/<name>/init.sh` (minimal first).
+1. In the package registry checkout (`~/.local/share/cloudify/pkg`), `mkdir <name>` and write `<name>/init.sh` (or `install.sh` + `configure.sh`) plus `.version`.
 2. Add `verify.sh` if it runs a service; add tags if wanted.
 3. Set package vars: `~/.config/cloudify/pkgs/<name>.yaml`.
 4. **Test locally:** `cloudify install <name>`.
-5. **Test remotely:** `git push`, then `cloudify --on <host> install <name>`.
-6. On failure, read `/tmp/cloudify/logs/<ts>.log`, fix, push, re-test.
+5. **Test remotely:** commit/push the registry and pull it on the target, then `cloudify --on <host> install <name>`.
+6. On failure, read `/tmp/cloudify/logs/<ts>.log`, fix, re-test.
 
 ## Testing (TDD)
 
@@ -154,9 +156,10 @@ TEST_SSH="ssh -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no"
 ```
 
 ```bash
-task test-integration:mypkg   # single package (push first)
-task test                     # unit + integration
-task lint                     # shellcheck
+task test-register            # prove recipe/fixture discovery against the staged registry
+task test-integration:mypkg   # single package
+task test -- <files>          # selected test files via one-SSH runner
+task lint                     # shellcheck tool + registry recipes
 ```
 
-Integration tests SSH into the container and pull from GitHub → **push first**. Requires Incus + `ivps` + a running `cloudai:cloudify` container (see cloudify's README "Developer Guide").
+`tests/remote-bats.sh` archives a clean committed registry checkout from `CLOUDIFY_PKGS_REGISTRY_DIR` (or its XDG default) with the tool and tests in one SSH session; commit registry edits before running it. Requires Incus + `ivps` + a running `cloudai:cloudify` container (see cloudify's README "Developer Guide").

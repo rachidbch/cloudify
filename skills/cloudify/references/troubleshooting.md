@@ -14,7 +14,11 @@ CLOUDIFY_FORCE_UPDATE=true cloudify --on host install pkg
 cloudify --on host exec 'cd ~/cloudify && git pull'
 ```
 
-**Did you `git push`?** Unpushed changes never reach a remote host.
+**Did you `git push`?** Unpushed changes never reach a remote host. The remote bootstrap updates only the tool checkout (`~/cloudify`); pull the target's package registry checkout (`~/.local/share/cloudify/pkg`) separately with `git -C ~/.local/share/cloudify/pkg pull`.
+
+## Package registry missing
+
+Commands fail with `Package register is missing at ...` and state that GitHub authentication is required for the private `rachidbch/cloudify-pkgs` repo. Run `cloudify packages clone` (HTTPS) or `cloudify packages clone --ssh` (SSH) under the account running Cloudify on the controller and on each target host, or set `CLOUDIFY_PKGS_REGISTRY_DIR` to an existing checkout.
 
 ## `--on` silently ignored
 

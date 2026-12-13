@@ -1,5 +1,10 @@
 # Cloudify — Session History
 
+## 2026-12-14 - Cloudify skills synced to the XDG package registry
+
+- Updated `skills/cloudify` (entry and usage/authoring/troubleshooting references), `skills/cloudify-dev`, and `skills/cloudify-pkg-dev` for the separated private recipe registry (`rachidbch/cloudify-pkgs`, `$XDG_DATA_HOME/cloudify/pkg`, `CLOUDIFY_PKGS_REGISTRY_DIR`, `CLOUDIFY_DIR` removed, `cloudify packages clone [--ssh]`, one-SSH registry staging, and `task lint` registry coverage; XDG package register, ADR-048).
+- Synced `skills/cloudify-dev` fragile-surface gate wording with `docs/FRAGILE.md` and replaced leftover `@<backend>:<locator>` references in `skills/cloudify-pkg-dev` with the vault/masking contract (Secret capture to securevault, ADR-047). Left `skills/cloudify/AGENTS.md` untouched pending explicit consent.
+
 ## 2026-12-14 - Read side merged; tool repo stops shipping recipes
 
 - Merged the read side into `master` at `23ed8a7` (PR #19). On Cloudai the installed launcher printed `cloudify 1.0.0` and listed all 97 register entries (93 recipes and 4 fixtures) from `~/.local/share/cloudify/pkg` with both directory overrides unset and no `~/cloudify` (XDG package register, ADR-048).

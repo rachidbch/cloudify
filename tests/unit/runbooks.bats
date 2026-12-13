@@ -690,8 +690,16 @@ EOF
 # ---------------------------------------------------------------
 
 # A clean Cloudify tree: the manifest commit gate needs an identified commit.
-_clean_tree() {
+# A scratch tool checkout for the commit gate, carrying the tree's working-secret
+# declarations so the needs check still finds them.
+_scratch_tool() {
     CLOUDIFY_SCRIPT_DIR="$CLOUDIFY_TMP/tool"
+    mkdir -p "$CLOUDIFY_SCRIPT_DIR"
+    cp "${BATS_TEST_DIRNAME}/../../secret-needs.yaml" "$CLOUDIFY_SCRIPT_DIR/"
+}
+
+_clean_tree() {
+    _scratch_tool
     git -C "$CLOUDIFY_SCRIPT_DIR" init -q
     git -C "$CLOUDIFY_SCRIPT_DIR" -c user.email=t@t -c user.name=t add -A
     git -C "$CLOUDIFY_SCRIPT_DIR" -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
@@ -944,7 +952,7 @@ EOF
     rubric "no repository + CLOUDIFY_DEVELOPMENT_OVERRIDE=1 -> null, never a zero commit"
     export CLOUDIFY_STATE_DIR="$CLOUDIFY_TMP/state"
     _make_app_runbook myapp default my-dep
-    CLOUDIFY_SCRIPT_DIR="$CLOUDIFY_TMP/tool"
+    _scratch_tool
     CLOUDIFY_DEVELOPMENT_OVERRIDE=1 run cloudify_app_run myapp --target guest=cloudai:xfce-test
     [ "$status" -eq 0 ]
     [ "$(cloudify_manifest_field myapp default default development_override)" = "true" ]

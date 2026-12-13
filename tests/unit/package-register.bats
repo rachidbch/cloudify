@@ -61,3 +61,30 @@ setup() {
     [ "$status" -ne 0 ]
     [[ "$output" == *"git clone https://github.com/rachidbch/cloudify-pkgs.git"* ]]
 }
+
+@test "packages clone uses normal Git URL configuration for HTTPS and SSH" {
+    rubric "Clones through Git configuration into the XDG default and the explicit override"
+    local mirror="$BATS_TEST_TMPDIR/mirror"
+    git init -q "$mirror"
+    mkdir -p "$mirror/fixture"
+    touch "$mirror/fixture/init.sh"
+    git -C "$mirror" add fixture
+    git -C "$mirror" -c user.name=Fixture -c user.email=fixture@example.invalid commit -qm seed
+    local revision
+    revision=$(git -C "$mirror" rev-parse HEAD)
+
+    export GIT_ALLOW_PROTOCOL=file GIT_CONFIG_COUNT=2
+    export GIT_CONFIG_KEY_0="url.file://$mirror.insteadOf"
+    export GIT_CONFIG_VALUE_0=https://github.com/rachidbch/cloudify-pkgs.git
+    export GIT_CONFIG_KEY_1="url.file://$mirror.insteadOf"
+    export GIT_CONFIG_VALUE_1=git@github.com:rachidbch/cloudify-pkgs.git
+
+    run bash cloudify packages clone
+    [ "$status" -eq 0 ]
+    [ "$(git -C "$HOME/.local/share/cloudify/pkg" rev-parse HEAD)" = "$revision" ]
+
+    export CLOUDIFY_PKGS_DIR="$BATS_TEST_TMPDIR/ssh-register"
+    run bash cloudify packages clone --ssh
+    [ "$status" -eq 0 ]
+    [ "$(git -C "$CLOUDIFY_PKGS_DIR" rev-parse HEAD)" = "$revision" ]
+}

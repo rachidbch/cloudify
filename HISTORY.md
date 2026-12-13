@@ -1,5 +1,16 @@
 # Cloudify — Session History
 
+## 2026-12-13 - XDG package register read side
+
+- Implemented register lookup and authenticated clone guidance, with single-session test staging and register-backed fixtures (XDG package register, ADR-048).
+- Verified tool `ba1f459` against register `52d331d` with 316 selected checks including register discovery (`results/selected.wlyPgjeL/report.tap`), a green 156-check fragile gate with eight byte-identical payloads (`results/gate.pqh630N8/report.tap`), and ShellCheck.
+- Merged the register into `master` at `34d16a4`, fast-forwarded Cloudai's XDG checkout, and verified package discovery there with the read-side branch (XDG package register, ADR-048).
+
+## 2026-12-14 - Cloudai release prepared
+
+- Set the tool release to `1.0.0` for the register prerequisite and scoped installation to Cloudai's tool and register checkouts (XDG package register, ADR-048).
+- Named `CLOUDIFY_PKGS_REGISTRY_DIR` as the register override and removed the separate tool-directory setting (XDG package register, ADR-048).
+
 ## 2026-12-13 — Skills carry a tracked version stamp (~/AGENTS.md skill rule)
 
 - ~/AGENTS.md requires every skill update to bump its `version:` frontmatter in the same change; the three cloudify skills never had one, so the S3-era updates landed unstamped. All three now carry `version: 1.0.0` (first tracked stamp, the current S3-era text); future skill changes bump it in the same commit.

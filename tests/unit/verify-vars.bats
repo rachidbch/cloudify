@@ -49,14 +49,14 @@ _collect() {
 }
 
 @test "verify keeps the dispatch path's parent-priority value over the dep yaml" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/parent" "$CLOUDIFY_DIR/pkg/dep" "$CLOUDIFY_CREDENTIALS_DIR/pkgs"
-    echo 'pkg_depends dep' > "$CLOUDIFY_DIR/pkg/parent/init.sh"
-    echo '# dep' > "$CLOUDIFY_DIR/pkg/dep/init.sh"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/parent" "$CLOUDIFY_PKGS_REGISTRY_DIR/dep" "$CLOUDIFY_CREDENTIALS_DIR/pkgs"
+    echo 'pkg_depends dep' > "$CLOUDIFY_PKGS_REGISTRY_DIR/parent/init.sh"
+    echo '# dep' > "$CLOUDIFY_PKGS_REGISTRY_DIR/dep/init.sh"
     decl_write parent 'SHARED_VAR'
     decl_write dep 'SHARED_VAR'
     printf 'SHARED_VAR: parent-value\n' > "$CLOUDIFY_CREDENTIALS_DIR/pkgs/parent.yaml"
     printf 'SHARED_VAR: dep-value\n' > "$CLOUDIFY_CREDENTIALS_DIR/pkgs/dep.yaml"
-    cat > "$CLOUDIFY_DIR/pkg/dep/verify.sh" <<'V'
+    cat > "$CLOUDIFY_PKGS_REGISTRY_DIR/dep/verify.sh" <<'V'
 pkg_verify() { [[ "$SHARED_VAR" == parent-value ]]; }
 V
 

@@ -73,7 +73,7 @@ teardown() {
 
 @test "router: cloudify credentials is retired and says where its parts went" {
     rubric "the command is gone, with a pointer, not parsed as a package"
-    run env HOME="$HOME" CLOUDIFY_DIR="$CLOUDIFY_DIR" CLOUDIFY_CREDENTIALS_DIR="$CLOUDIFY_CREDENTIALS_DIR" \
+    run env HOME="$HOME" CLOUDIFY_CREDENTIALS_DIR="$CLOUDIFY_CREDENTIALS_DIR" \
         CLOUDIFY_STATE_DIR="$CLOUDIFY_TMP/state" CLOUDIFY_TMP_ROOT="$CLOUDIFY_TMP/root" CLOUDIFY_DISABLE_COLORS=true PATH="$PATH" \
         bash "$CLOUDIFY_SCRIPT_DIR/cloudify" credentials
     [ "$status" -ne 0 ]

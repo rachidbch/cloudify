@@ -15,14 +15,14 @@ function cloudify_is_host_in_inventory() {
     [[ $# == 0 ]] && msg "${RED}Error: Missing argument in \"cloudify_is_host_in_inventory\" call.${RESET}" && return 1
 
     local host="$1"
-    find "$CLOUDIFY_DIR"/inventory/"$host" -maxdepth 0 -exec basename {} \; 2>/dev/null || true
+    find "$CLOUDIFY_SCRIPT_DIR"/inventory/"$host" -maxdepth 0 -exec basename {} \; 2>/dev/null || true
 }
 
 # List packages tags
 # Usage: cloudify_list_hosts_tags              List all host tags (Adding '@default' and '@all')
 function cloudify_list_hosts_tags() {
     ! $CLOUDIFY_IS_LOCAL && die "Error: Can't list hosts Tags on remote hosts." 1
-    find "$CLOUDIFY_DIR"/inventory -mindepth 2 -maxdepth 2 -name '@*' -exec basename {} \; | awk '!a[$0]++'
+    find "$CLOUDIFY_SCRIPT_DIR"/inventory -mindepth 2 -maxdepth 2 -name '@*' -exec basename {} \; | awk '!a[$0]++'
     echo @default
     echo @all
 }
@@ -45,7 +45,7 @@ function cloudify_list_hosts_by_tags() {
 
         # Without tag filter, return all hosts
         # Remove hosts duplicates while retaining hosts order (see awk incantation below)
-        [[ $# == 0 ]] && hosts_list=$(find "$CLOUDIFY_DIR"/inventory -mindepth 1 -maxdepth 1 -type d -exec basename {} \; | tr '\n' ' ')
+        [[ $# == 0 ]] && hosts_list=$(find "$CLOUDIFY_SCRIPT_DIR"/inventory -mindepth 1 -maxdepth 1 -type d -exec basename {} \; | tr '\n' ' ')
 
         # If multiple tags are given, list the hosts that have all of them
         for filter in "$@"; do
@@ -55,10 +55,10 @@ function cloudify_list_hosts_by_tags() {
             else
                 # This the tag is '@all', list all hosts
                 if [[ $filter == @all ]]; then
-                    current_hosts_list=$(find "$CLOUDIFY_DIR"/inventory -mindepth 1 -maxdepth 1 -type d -exec basename {} \; | tr '\n' ' ')
+                    current_hosts_list=$(find "$CLOUDIFY_SCRIPT_DIR"/inventory -mindepth 1 -maxdepth 1 -type d -exec basename {} \; | tr '\n' ' ')
                 else
                     # Otherwise, filter by current tag
-                    current_hosts_list=$(find "$CLOUDIFY_DIR"/inventory -mindepth 2 -maxdepth 2 -name "$filter" | while read -r d; do basename "$(dirname "$d")"; done | tr '\n' ' ')
+                    current_hosts_list=$(find "$CLOUDIFY_SCRIPT_DIR"/inventory -mindepth 2 -maxdepth 2 -name "$filter" | while read -r d; do basename "$(dirname "$d")"; done | tr '\n' ' ')
                 fi
 
                 if [[ -z $hosts_list ]]; then

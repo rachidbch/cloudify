@@ -24,8 +24,8 @@ teardown() {
 
 # Inline fixtures mirroring pkg/fixture-split (real ones used by integration).
 make_split_fixture() {
-    mkdir -p "$CLOUDIFY_DIR/pkg/split"
-    cat > "$CLOUDIFY_DIR/pkg/split/install.sh" <<'EOF'
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/split"
+    cat > "$CLOUDIFY_PKGS_REGISTRY_DIR/split/install.sh" <<'EOF'
 #!/usr/bin/env bash
 if [[ -f /tmp/unit-split-installed ]] && \
    [[ -z "${CLOUDIFY_FORCE:-}" ]] && [[ -z "${CLOUDIFY_CLEAR_DATA:-}" ]]; then
@@ -35,15 +35,15 @@ fi
 echo "INSTALL_RAN" >> /tmp/unit-split-log
 touch /tmp/unit-split-installed
 EOF
-    cat > "$CLOUDIFY_DIR/pkg/split/configure.sh" <<'EOF'
+    cat > "$CLOUDIFY_PKGS_REGISTRY_DIR/split/configure.sh" <<'EOF'
 #!/usr/bin/env bash
 echo "CONFIGURE_RAN" >> /tmp/unit-split-log
 EOF
 }
 
 make_legacy_fixture() {
-    mkdir -p "$CLOUDIFY_DIR/pkg/legacy"
-    cat > "$CLOUDIFY_DIR/pkg/legacy/init.sh" <<'EOF'
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/legacy"
+    cat > "$CLOUDIFY_PKGS_REGISTRY_DIR/legacy/init.sh" <<'EOF'
 #!/usr/bin/env bash
 echo "LEGACY_RAN" >> /tmp/unit-split-log
 EOF
@@ -54,10 +54,10 @@ EOF
     make_legacy_fixture
     run cloudify_package_recipe_path split
     [ "$status" -eq 0 ]
-    [ "$output" = "$CLOUDIFY_DIR/pkg/split/install.sh" ]
+    [ "$output" = "$CLOUDIFY_PKGS_REGISTRY_DIR/split/install.sh" ]
     run cloudify_package_recipe_path legacy
     [ "$status" -eq 0 ]
-    [ "$output" = "$CLOUDIFY_DIR/pkg/legacy/init.sh" ]
+    [ "$output" = "$CLOUDIFY_PKGS_REGISTRY_DIR/legacy/init.sh" ]
 }
 
 @test "configure.sh resolves only for split pkgs" {
@@ -65,7 +65,7 @@ EOF
     make_legacy_fixture
     run cloudify_package_recipe_path split configure.sh
     [ "$status" -eq 0 ]
-    [ "$output" = "$CLOUDIFY_DIR/pkg/split/configure.sh" ]
+    [ "$output" = "$CLOUDIFY_PKGS_REGISTRY_DIR/split/configure.sh" ]
     run cloudify_package_recipe_path legacy configure.sh
     [ "$status" -ne 0 ]
 }

@@ -15,6 +15,22 @@ Files hold defaults; the environment supplies values; inventory records applied 
 
 ## Approval gates
 
+### XDG package register cutover
+
+- [x] Prepare the read-side change and review it against the private package register.
+- [x] Use Cloudai's existing GitHub access for its two checkouts and release the tool as `1.0.0`.
+- [x] Verify Cloudai's register under the account that runs Cloudify before merging the tool. The register is at `34d16a4`, and the read-side branch listed packages from it.
+- [ ] After the read side is deployed and verified, remove the duplicate tool-repo recipes.
+
+The read-side change keeps the variable ladder, declaration shapes, dispatch context ownership, payload bytes, and payload transport as specified in `docs/FRAGILE.md`.
+Only the directory from which recipe metadata is read changes in the fragile modules.
+`task gate` must pass with the existing goldens.
+The test runner stages the register alongside the tool in its existing one-session transport and uses the deployed plugin interface to prove the fixture can be found.
+Use the register revision paired with this branch.
+The initial register seed predates the tool's YAML declarations and per-package working-secret files.
+
+### State convergence
+
 - [x] Plan approval (G1): Rachid approved this plan, including the test-transport prerequisite and explicit existing-record conversion.
 - [x] Schema approval (G2): Rachid approved changing `schemas/v1/` in place, retaining `schema_version: 1`, and updating its validator and fixtures rather than introducing v2 (Schema v1 evolution, ADR-040).
   Recommendation: in-place v1 because no external consumers are reported; confirm that assumption before changing schemas.

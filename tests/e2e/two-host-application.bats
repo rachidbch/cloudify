@@ -28,8 +28,8 @@ DEPLOYMENT="two-host-e2e"
 WD="${E2E_WD:-$HOME/tmp/two-host-e2e}"
 
 
-# Where the app's runbook lives. The engine discovers it at
-# runbooks/<application>/<flavor>/runbook.md under CLOUDIFY_DIR.
+# Where the app's runbook lives. The engine discovers it from the scratch
+# runbook root; package recipes come from the real package registry.
 CFG_DIR="$WD/cloudify"
 
 _ssh() { ssh -q -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no -o ConnectTimeout=10 "root@$1" "$2"; }
@@ -61,7 +61,7 @@ setup_file() {
         _ssh "$h" true 2>/dev/null || { echo "FAIL: $h is not reachable"; return 1; }
     done
 
-    # The runbook lives under a scratch CLOUDIFY_DIR so the repo's own runbook tree
+    # The runbook lives under a scratch root so the repo's own runbook tree
     # is untouched. Give it a real git identity: an unidentifiable tree cannot be
     # recorded as a deployment, and the development override is meant for a dirty
     # tree, not for a directory that is not a repository at all.
@@ -95,12 +95,12 @@ setup() {
     source "$WD/token.env"
     source "$BATS_TEST_DIRNAME/../helpers/report.bash"
     export PATH="$HOME/.local/bin:$PATH"
-    export CLOUDIFY_DIR="$CFG_DIR"
+    export CLOUDIFY_RUNBOOKS_DIR="$CFG_DIR/runbooks"
     # Credentials come from the operator's real config; pointing this at the scratch
     # directory would leave the run with no remote password at all.
     export XDG_STATE_HOME="$WD/state"
     export CLOUDIFY_TMP="$WD/tmp"
-    # The runbook lives under a scratch CLOUDIFY_DIR, which is not a git checkout,
+    # The runbook lives under a scratch root, which is not a git checkout,
     # so the commit is unknown. Recording an unreproducible deployment is the
     # intended path for that, not a workaround.
     export CLOUDIFY_DEVELOPMENT_OVERRIDE=1
@@ -108,10 +108,8 @@ setup() {
     # without it. Caller environment is the strongest source, which is fine here.
     # (The stable value comes from token.env sourced in setup().)
     mkdir -p "$XDG_STATE_HOME" "$CLOUDIFY_TMP"
-    # Packages resolve from CLOUDIFY_DIR/pkg, and the runbook from
-    # CLOUDIFY_DIR/runbooks, so the real package tree has to be visible here.
-    ln -sfn "$OLDPWD/pkg" "$CFG_DIR/pkg" 2>/dev/null || true
-    [ -d "$CFG_DIR/pkg" ] || ln -sfn "$(cd "$BATS_TEST_DIRNAME/../.." && pwd)/pkg" "$CFG_DIR/pkg"
+    # Point recipe discovery at the real package tree without a HOME register.
+    export CLOUDIFY_PKGS_REGISTRY_DIR="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)/pkg"
     # Targets are given fully qualified on every call: the manifest records the
     # RESOLVED target, so a bare name on the next run would look like a rebinding.
     _app() { cloudify app run "$APP/$FLAVOR" --name "$NAME" \

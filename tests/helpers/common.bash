@@ -12,15 +12,11 @@ source "${BASH_SOURCE[0]%/*}/report.bash"
 
 # Setup a test environment with mock directories
 setup_test_env() {
-    # Create temp CLOUDIFY_DIR with mock pkg/inventory dirs
+    # Create a temp package registry for unit fixtures.
     export CLOUDIFY_TMP="$(mktemp -d /tmp/cloudify_test.XXXXXX)"
-    export CLOUDIFY_DIR="$(mktemp -d /tmp/cloudify_dir_test.XXXXXX)"
-    export CLOUDIFY_TEST_ORIG_DIR="$CLOUDIFY_DIR"
+    export CLOUDIFY_PKGS_REGISTRY_DIR="$CLOUDIFY_TMP/pkg"
 
-    # Create mock directories
-    mkdir -p "$CLOUDIFY_DIR/pkg"
-    mkdir -p "$CLOUDIFY_DIR/inventory"
-    mkdir -p "$CLOUDIFY_TMP/backup"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR" "$CLOUDIFY_TMP/backup"
 
     # Disable colors for test output
     export CLOUDIFY_DISABLE_COLORS=true
@@ -64,7 +60,6 @@ setup_test_env() {
 # Teardown the test environment
 teardown_test_env() {
     rm -rf "$CLOUDIFY_TMP"
-    rm -rf "$CLOUDIFY_DIR"
 }
 
 # Source the cloudify script (for integration tests)
@@ -75,7 +70,7 @@ source_cloudify() {
 }
 
 # decl_write <pkg> <line...> - write a package's declarations to
-# $CLOUDIFY_DIR/pkg/<pkg>/.remote-vars.yaml from the old one-line shapes, so
+# $CLOUDIFY_PKGS_REGISTRY_DIR/<pkg>/.remote-vars.yaml from the old one-line shapes, so
 # fixtures keep their compact form: `NAME` (required), `NAME=` (optional),
 # `NAME=text` (defaulted, text is the display mirror) and `secret NAME` (marks
 # NAME secret). Entry order is declaration order; a name only marked secret is
@@ -107,7 +102,7 @@ decl_write() {
     for name in "${!secret[@]}"; do
         [[ -v "body[$name]" ]] || { order+=("$name"); body[$name]=""; }
     done
-    dir="$CLOUDIFY_DIR/pkg/$pkg"
+    dir="$CLOUDIFY_PKGS_REGISTRY_DIR/$pkg"
     mkdir -p "$dir"
     {
         for name in ${order[@]+"${order[@]}"}; do
@@ -123,7 +118,7 @@ decl_write() {
 # decl_mark_secret <pkg> <NAME> - mark NAME secret in the package's
 # .remote-vars.yaml, declaring it optional when it is not declared yet.
 decl_mark_secret() {
-    local file="$CLOUDIFY_DIR/pkg/$1/.remote-vars.yaml"
+    local file="$CLOUDIFY_PKGS_REGISTRY_DIR/$1/.remote-vars.yaml"
     # The plain path form: an alternative-operator rewrite is a silent no-op
     # under yq v4.52 (the test host's version).
     NAME="$2" yq -i '.[strenv(NAME)].secret = true' "$file"

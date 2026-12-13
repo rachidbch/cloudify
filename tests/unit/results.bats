@@ -30,9 +30,9 @@ teardown() {
 # A package fixture with a declared version (and an optional recipe body).
 make_declared_pkg() {
     local name="${1:-declared}" version="${2:-1.2.3}" body="${3-:}"
-    mkdir -p "$CLOUDIFY_DIR/pkg/$name"
-    printf '%s\n' "$version" > "$CLOUDIFY_DIR/pkg/$name/.version"
-    cat > "$CLOUDIFY_DIR/pkg/$name/install.sh" <<EOF
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/$name"
+    printf '%s\n' "$version" > "$CLOUDIFY_PKGS_REGISTRY_DIR/$name/.version"
+    cat > "$CLOUDIFY_PKGS_REGISTRY_DIR/$name/install.sh" <<EOF
 #!/usr/bin/env bash
 $body
 EOF
@@ -57,9 +57,9 @@ EOF
 
 @test "version declaration: missing, empty or off-charset reads unknown" {
     make_declared_pkg normal "9.9.9"
-    mkdir -p "$CLOUDIFY_DIR/pkg/absent"                       # no .version file
-    mkdir -p "$CLOUDIFY_DIR/pkg/empty" && : > "$CLOUDIFY_DIR/pkg/empty/.version"
-    mkdir -p "$CLOUDIFY_DIR/pkg/spaced" && printf '1.0 beta\n' > "$CLOUDIFY_DIR/pkg/spaced/.version"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/absent"                       # no .version file
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/empty" && : > "$CLOUDIFY_PKGS_REGISTRY_DIR/empty/.version"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/spaced" && printf '1.0 beta\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/spaced/.version"
 
     [ "$(_cloudify_result_version_of normal)" = "9.9.9" ]
     [ "$(_cloudify_result_version_of absent)" = "unknown" ]
@@ -75,7 +75,7 @@ EOF
 
 @test "instance: marker names a supplied variable; unsupplied or invalid resolves unknown, never a guess" {
     make_declared_pkg marked
-    printf 'NODE_ROLE\n' > "$CLOUDIFY_DIR/pkg/marked/.package-instance"
+    printf 'NODE_ROLE\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/marked/.package-instance"
 
     NODE_ROLE=worker run _cloudify_result_instance_of marked
     [ "$output" = "worker" ]
@@ -86,7 +86,7 @@ EOF
     NODE_ROLE="has space" run _cloudify_result_instance_of marked
     [ "$output" = "unknown" ]
 
-    printf '1BAD\n' > "$CLOUDIFY_DIR/pkg/marked/.package-instance"
+    printf '1BAD\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/marked/.package-instance"
     NODE_ROLE=worker run _cloudify_result_instance_of marked
     [ "$output" = "unknown" ]
 }
@@ -137,8 +137,8 @@ EOF
 }
 
 @test "pkg_depends: undeclared version on a recipe package emits unknown and fails the attempt" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/no-declaration"
-    printf '#!/usr/bin/env bash\n' > "$CLOUDIFY_DIR/pkg/no-declaration/install.sh"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/no-declaration"
+    printf '#!/usr/bin/env bash\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/no-declaration/install.sh"
     run pkg_depends no-declaration
     [ "$status" -eq 0 ] # recipe exited 0; the FRAMEWORK's verdict is what failed
     grep -q '^result v1: parent=- package=no-declaration instance=default phase=install action=install outcome=failed exit=0 verification=not-run version=unknown$' <<< "$output"
@@ -146,7 +146,7 @@ EOF
 
 @test "pkg_depends: verify failure emits verification=failed with exit still truthful" {
     make_declared_pkg verifail "1.1.1"
-    cat > "$CLOUDIFY_DIR/pkg/verifail/verify.sh" <<'EOF'
+    cat > "$CLOUDIFY_PKGS_REGISTRY_DIR/verifail/verify.sh" <<'EOF'
 #!/usr/bin/env bash
 function pkg_verify() {
     return 1
@@ -161,7 +161,7 @@ EOF
 
 @test "pkg_depends: successful verify emits verification=ok" {
     make_declared_pkg veriok "1.1.2"
-    cat > "$CLOUDIFY_DIR/pkg/veriok/verify.sh" <<'EOF'
+    cat > "$CLOUDIFY_PKGS_REGISTRY_DIR/veriok/verify.sh" <<'EOF'
 #!/usr/bin/env bash
 function pkg_verify() {
     return 0

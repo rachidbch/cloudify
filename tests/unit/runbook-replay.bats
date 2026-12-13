@@ -14,6 +14,7 @@
 setup() {
     source tests/helpers/common.bash
     setup_test_env
+    export CLOUDIFY_RUNBOOKS_DIR="$CLOUDIFY_TMP/runbooks"
 
     export HOME="$CLOUDIFY_TMP/home"
     export CLOUDIFY_CREDENTIALS_DIR="$CLOUDIFY_TMP/creds"
@@ -434,7 +435,8 @@ EOF
 
     PATH="$STUB_DIR:$PATH" run bash -c "
         export CLOUDIFY_DISABLE_COLORS=true CLOUDIFY_SKIPCREDENTIALS=true CLOUDIFY_IS_LOCAL=true
-        export CLOUDIFY_DIR='$cf' CLOUDIFY_TMP='$cf/tmp' CLOUDIFY_CREDENTIALS_DIR='$cf/creds'
+        export CLOUDIFY_RUNBOOKS_DIR='$cf/runbooks' CLOUDIFY_TMP='$cf/tmp' CLOUDIFY_CREDENTIALS_DIR='$cf/creds'
+        export CLOUDIFY_PKGS_REGISTRY_DIR='$cf/pkg'
         export CLOUDIFY_REMOTE_USER=root CLOUDIFY_REMOTE_PWD=test
         cd '$PWD' && bash cloudify deployment replay demo --name demo --at 20260101T000000Z.yaml --yes 2>&1
     "
@@ -460,7 +462,7 @@ EOF
 
 @test "replay from inventory: no snapshot needed - bindings and runbook come from state" {
     rubric "an adopted deployment has no run history; verify must still run"
-    local rb="$CLOUDIFY_DIR/runbooks/adopted/default/runbook.md"
+    local rb="$CLOUDIFY_RUNBOOKS_DIR/adopted/default/runbook.md"
     _make_runbook "$rb" <<RB
 ---
 targets: server
@@ -484,7 +486,7 @@ RB
 }
 
 @test "replay from inventory: no manifest is a named refusal, never a guess" {
-    _make_runbook "$CLOUDIFY_DIR/runbooks/ghost/default/runbook.md" <<RB
+    _make_runbook "$CLOUDIFY_RUNBOOKS_DIR/ghost/default/runbook.md" <<RB
 ---
 targets: server
 ---
@@ -499,8 +501,8 @@ RB
 
 @test "replay: a **** secret in the snapshot comes from the vault or the environment; the new snapshot keeps ****" {
     rubric "replay from a snapshot takes secrets from the environment or the vault (ADR-047)"
-    mkdir -p "$CLOUDIFY_DIR/pkg/demo"
-    : > "$CLOUDIFY_DIR/pkg/demo/init.sh"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/demo"
+    : > "$CLOUDIFY_PKGS_REGISTRY_DIR/demo/init.sh"
     decl_write demo 'secret DB_PASSWORD'
     export CLOUDIFY_NO_INPUT=1 XDG_RUNTIME_DIR="$CLOUDIFY_TMP/run"
     IVPS_NODES+=(cloudai:xfce-test)

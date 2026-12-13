@@ -307,7 +307,7 @@ function _cloudify_deployment_values_apply() {
 # copy plan below is the load-bearing part.
 function _cloudify_deployment_migrate_report() {
     local config_dir="${1:-}" nodes_dir script
-    script="${CLOUDIFY_DIR:-}/schemas/v1/validate.sh"
+    script="${CLOUDIFY_SCRIPT_DIR:-}/schemas/v1/validate.sh"
     if [[ ! -f "$script" ]]; then
         printf 'report: %s not found; inventory report skipped\n' "$script"
         return 0

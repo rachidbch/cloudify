@@ -21,9 +21,9 @@ teardown() {
 create_mock_pkg() {
     local pkgname="$1"
     shift
-    mkdir -p "$CLOUDIFY_DIR/pkg/$pkgname"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/$pkgname"
     for tag in "$@"; do
-        touch "$CLOUDIFY_DIR/pkg/$pkgname/$tag"
+        touch "$CLOUDIFY_PKGS_REGISTRY_DIR/$pkgname/$tag"
     done
 }
 
@@ -40,7 +40,7 @@ create_mock_pkg() {
 
 @test "cloudify_package_has_recipe returns 0 when init.sh exists" {
     create_mock_pkg testpkg
-    touch "$CLOUDIFY_DIR/pkg/testpkg/init.sh"
+    touch "$CLOUDIFY_PKGS_REGISTRY_DIR/testpkg/init.sh"
     cloudify_package_has_recipe testpkg
     [ "$?" -eq 0 ]
 }
@@ -56,21 +56,21 @@ create_mock_pkg() {
     local os
     os=$(cloudify_osdetect --os)
     # Create the os-specific init file
-    touch "$CLOUDIFY_DIR/pkg/testpkg/${os}.init.sh"
+    touch "$CLOUDIFY_PKGS_REGISTRY_DIR/testpkg/${os}.init.sh"
 
     run cloudify_package_recipe_path testpkg
     [ "$status" -eq 0 ]
-    [ "$output" = "$CLOUDIFY_DIR/pkg/testpkg/${os}.init.sh" ]
+    [ "$output" = "$CLOUDIFY_PKGS_REGISTRY_DIR/testpkg/${os}.init.sh" ]
 }
 
 @test "cloudify_package_recipe_path returns simpler path when only that exists" {
     create_mock_pkg testpkg
     # Only create the generic init.sh (no os/distro/version specific ones)
-    touch "$CLOUDIFY_DIR/pkg/testpkg/init.sh"
+    touch "$CLOUDIFY_PKGS_REGISTRY_DIR/testpkg/init.sh"
 
     run cloudify_package_recipe_path testpkg
     [ "$status" -eq 0 ]
-    [ "$output" = "$CLOUDIFY_DIR/pkg/testpkg/init.sh" ]
+    [ "$output" = "$CLOUDIFY_PKGS_REGISTRY_DIR/testpkg/init.sh" ]
 }
 
 @test "cloudify_package_recipe_path returns distro.os path when only that exists" {
@@ -79,11 +79,11 @@ create_mock_pkg() {
     os=$(cloudify_osdetect --os)
     distro=$(cloudify_osdetect --distro)
     # Only create distro.os init, not version.distro.os
-    touch "$CLOUDIFY_DIR/pkg/testpkg/${distro}.${os}.init.sh"
+    touch "$CLOUDIFY_PKGS_REGISTRY_DIR/testpkg/${distro}.${os}.init.sh"
 
     run cloudify_package_recipe_path testpkg
     [ "$status" -eq 0 ]
-    [ "$output" = "$CLOUDIFY_DIR/pkg/testpkg/${distro}.${os}.init.sh" ]
+    [ "$output" = "$CLOUDIFY_PKGS_REGISTRY_DIR/testpkg/${distro}.${os}.init.sh" ]
 }
 
 @test "cloudify_list_packages_by_tags returns all packages when no tags given" {
@@ -160,7 +160,7 @@ create_mock_pkg() {
 
 @test "pkg_depends preserves CLOUDIFY_FORCE for explicit dispatch (depth=0)" {
     create_mock_pkg testpkg
-    cat > "$CLOUDIFY_DIR/pkg/testpkg/init.sh" <<'RECIPE'
+    cat > "$CLOUDIFY_PKGS_REGISTRY_DIR/testpkg/init.sh" <<'RECIPE'
 #!/bin/bash
 if [[ -n "${CLOUDIFY_FORCE:-}" ]]; then
     echo "FORCE_WAS_SET"
@@ -179,7 +179,7 @@ RECIPE
 
 @test "pkg_depends unsets CLOUDIFY_FORCE for dependency pull (depth>0)" {
     create_mock_pkg testpkg
-    cat > "$CLOUDIFY_DIR/pkg/testpkg/init.sh" <<'RECIPE'
+    cat > "$CLOUDIFY_PKGS_REGISTRY_DIR/testpkg/init.sh" <<'RECIPE'
 #!/bin/bash
 if [[ -n "${CLOUDIFY_FORCE:-}" ]]; then
     echo "FORCE_WAS_SET" >&2

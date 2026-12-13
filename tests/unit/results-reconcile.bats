@@ -36,7 +36,7 @@ res() { # res <parent> <package> <outcome> <exit> <verification> <version>
 }
 
 @test "reconcile: every requested word reported top-level passes" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/hermes"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/hermes"
     collect "$(res - hermes succeeded 0 not-run 1.0.0)" \
         "$(res hermes hermes-dashboard succeeded 0 not-run none)"
     cloudify_results_reconcile "$CLOUDIFY_TMP/collected" hermes
@@ -52,7 +52,7 @@ res() { # res <parent> <package> <outcome> <exit> <verification> <version>
 @test "reconcile: a dependency-class appearance does not satisfy the request" {
     # hermes-dashboard was pulled by hermes; requesting hermes-dashboard directly
     # is unfulfilled: no top-level attempt ever reported.
-    mkdir -p "$CLOUDIFY_DIR/pkg/hermes"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/hermes"
     collect "$(res - hermes succeeded 0 not-run 1.0.0)" \
         "$(res hermes hermes-dashboard succeeded 0 not-run none)"
     run cloudify_results_reconcile "$CLOUDIFY_TMP/collected" hermes hermes-dashboard
@@ -69,7 +69,7 @@ res() { # res <parent> <package> <outcome> <exit> <verification> <version>
 }
 
 @test "reconcile: native subjects, framework work and repeats are expected, never failures" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/hermes"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/hermes"
     collect "$(res - hermes succeeded 0 not-run 1.0.0)" \
         "$(res hermes libqrencode succeeded 0 not-run none)" \
         "$(res @defaults tree succeeded 0 not-run none)" \
@@ -84,7 +84,7 @@ res() { # res <parent> <package> <outcome> <exit> <verification> <version>
 }
 
 @test "classify: requested, dependency, framework and native buckets land in file order" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/hermes" "$CLOUDIFY_DIR/pkg/hermes-dashboard"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/hermes" "$CLOUDIFY_PKGS_REGISTRY_DIR/hermes-dashboard"
     collect "$(res @defaults tree succeeded 0 not-run none)" \
         "$(res - hermes succeeded 0 not-run 1.0.0)" \
         "$(res hermes libqrencode succeeded 0 not-run none)" \
@@ -100,7 +100,7 @@ res() { # res <parent> <package> <outcome> <exit> <verification> <version>
 }
 
 @test "classify: an unrequested top-level cloudify package is marked, not failed" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/hermes" "$CLOUDIFY_DIR/pkg/sidequest"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/hermes" "$CLOUDIFY_PKGS_REGISTRY_DIR/sidequest"
     collect "$(res - hermes succeeded 0 not-run 1.0.0)" \
         "$(res - sidequest succeeded 0 not-run 1.0.0)"
     run cloudify_results_classify "$CLOUDIFY_TMP/collected" hermes
@@ -110,7 +110,7 @@ res() { # res <parent> <package> <outcome> <exit> <verification> <version>
 }
 
 @test "classify: checkout lines are skipped, not classified" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/hermes"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/hermes"
     collect "checkout v1: commit=0123456789abcdef0123456789abcdef01234567 dirty=false" \
         "$(res - hermes succeeded 0 not-run 1.0.0)"
     run cloudify_results_classify "$CLOUDIFY_TMP/collected" hermes

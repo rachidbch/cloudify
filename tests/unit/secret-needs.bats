@@ -47,9 +47,9 @@ teardown() {
 pkg() {
     local name="$1" d
     shift
-    mkdir -p "$CLOUDIFY_DIR/pkg/$name"
-    : > "$CLOUDIFY_DIR/pkg/$name/init.sh"
-    for d in "$@"; do printf 'pkg_depends %s\n' "$d" >> "$CLOUDIFY_DIR/pkg/$name/init.sh"; done
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/$name"
+    : > "$CLOUDIFY_PKGS_REGISTRY_DIR/$name/init.sh"
+    for d in "$@"; do printf 'pkg_depends %s\n' "$d" >> "$CLOUDIFY_PKGS_REGISTRY_DIR/$name/init.sh"; done
 }
 
 field() { # field <row> <n> - the n-th \x1f field of one need row
@@ -60,7 +60,7 @@ field() { # field <row> <n> - the n-th \x1f field of one need row
     rubric "a secret need on a mapped package variable is a need on the runbook input"
     pkg web
     printf 'DB_PASSWORD: {required: true, secret: true, why: "open the database"}\nPORT: {default: "80"}\n' \
-        > "$CLOUDIFY_DIR/pkg/web/.remote-vars.yaml"
+        > "$CLOUDIFY_PKGS_REGISTRY_DIR/web/.remote-vars.yaml"
     printf 'install\x1fweb\x1flocal\n' > "$STEPS"
     run cloudify_needs_compute shop default prod "DB_PASSWORD=APP_DB" "$REC" "$STEPS"
     [ "$status" -eq 0 ]
@@ -78,7 +78,7 @@ field() { # field <row> <n> - the n-th \x1f field of one need row
     rubric "a command never needs a secret its packages do not declare for it"
     pkg web
     printf 'DB_PASSWORD: {required: true, secret: true, why: "open the database"}\n' \
-        > "$CLOUDIFY_DIR/pkg/web/.remote-vars.yaml"
+        > "$CLOUDIFY_PKGS_REGISTRY_DIR/web/.remote-vars.yaml"
     printf 'verify\x1fweb\x1flocal\n' > "$STEPS"
     run cloudify_needs_compute shop default prod "" "$REC" "$STEPS"
     [ "$status" -eq 0 ]
@@ -86,7 +86,7 @@ field() { # field <row> <n> - the n-th \x1f field of one need row
 
     subrubric "a secret declared for verify is listed for verify"
     printf 'DB_PASSWORD: {required: true, secret: true, why: "x", needed_for: [verify]}\n' \
-        > "$CLOUDIFY_DIR/pkg/web/.remote-vars.yaml"
+        > "$CLOUDIFY_PKGS_REGISTRY_DIR/web/.remote-vars.yaml"
     run cloudify_needs_compute shop default prod "" "$REC" "$STEPS"
     [ "$(field "$output" 1)" = DB_PASSWORD ]
 }
@@ -94,7 +94,7 @@ field() { # field <row> <n> - the n-th \x1f field of one need row
 @test "needs: an optional first-supply secret is optional; the same secret once recorded is required" {
     rubric "optional secrets matter only at first supply; a recorded one is a replay supply from the vault"
     pkg web
-    printf 'API_KEY: {secret: true, why: "call the API"}\n' > "$CLOUDIFY_DIR/pkg/web/.remote-vars.yaml"
+    printf 'API_KEY: {secret: true, why: "call the API"}\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/web/.remote-vars.yaml"
     printf 'configure\x1fweb\x1flocal\n' > "$STEPS"
     run cloudify_needs_compute shop default prod "" "$REC" "$STEPS"
     row=$(printf '%s\n' "$output" | grep '^API_KEY')
@@ -113,8 +113,8 @@ field() { # field <row> <n> - the n-th \x1f field of one need row
     rubric "the whole run's needs: packages with their dependencies plus Cloudify's own secrets"
     pkg base
     pkg app base
-    printf 'BASE_TOKEN: {required: true, secret: true, why: "pull the base image"}\n' > "$CLOUDIFY_DIR/pkg/base/.remote-vars.yaml"
-    printf 'BASE_TOKEN: {required: true, secret: true, why: "same token"}\n' > "$CLOUDIFY_DIR/pkg/app/.remote-vars.yaml"
+    printf 'BASE_TOKEN: {required: true, secret: true, why: "pull the base image"}\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/base/.remote-vars.yaml"
+    printf 'BASE_TOKEN: {required: true, secret: true, why: "same token"}\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/app/.remote-vars.yaml"
     printf 'install\x1fapp\x1fremote\n' > "$STEPS"
     run cloudify_needs_compute _direct direct "" "" "$REC" "$STEPS"
     [ "$status" -eq 0 ]
@@ -145,7 +145,7 @@ field() { # field <row> <n> - the n-th \x1f field of one need row
     run cloudify_needs_steps_declare_secrets "$STEPS"
     [ "$status" -ne 0 ]
     subrubric "a secret declared for another command does not count"
-    printf 'TOKEN: {required: true, secret: true, why: "x"}\n' > "$CLOUDIFY_DIR/pkg/base/.remote-vars.yaml"
+    printf 'TOKEN: {required: true, secret: true, why: "x"}\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/base/.remote-vars.yaml"
     run cloudify_needs_steps_declare_secrets "$STEPS"
     [ "$status" -ne 0 ]
     subrubric "a dependency's secret for the step's command counts"
@@ -155,7 +155,7 @@ field() { # field <row> <n> - the n-th \x1f field of one need row
 }
 
 run_router() {
-    run env HOME="$HOME" CLOUDIFY_DIR="$CLOUDIFY_DIR" CLOUDIFY_STATE_DIR="$CLOUDIFY_STATE_DIR" \
+    run env HOME="$HOME" CLOUDIFY_STATE_DIR="$CLOUDIFY_STATE_DIR" \
         CLOUDIFY_CREDENTIALS_DIR="$CLOUDIFY_CREDENTIALS_DIR" IVPS_CONFIG_DIR="$IVPS_CONFIG_DIR" \
         CLOUDIFY_TMP_ROOT="$CLOUDIFY_TMP/root" CLOUDIFY_RUNBOOKS_DIR="$CLOUDIFY_TMP/runbooks" \
         CLOUDIFY_SKIPCREDENTIALS=true CLOUDIFY_DISABLE_COLORS=true PATH="$PATH" \
@@ -166,7 +166,7 @@ run_router() {
 @test "flag: --needed-secrets prints a bare command's needs, calls no secret tool and writes nothing" {
     rubric "cloudify --needed-secrets contacts nothing and changes nothing"
     pkg web
-    printf 'DB_PASSWORD: {required: true, secret: true, why: "open the database"}\n' > "$CLOUDIFY_DIR/pkg/web/.remote-vars.yaml"
+    printf 'DB_PASSWORD: {required: true, secret: true, why: "open the database"}\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/web/.remote-vars.yaml"
     run_router --needed-secrets --on box install web
     [ "$status" -eq 0 ]
     [[ "${lines[0]}" == "cloudify --on box install web needs:" ]]
@@ -195,7 +195,7 @@ run_router() {
 @test "flag: --needed-secrets on app run maps package secrets to runbook inputs" {
     rubric "the runbook's selected steps and map decide the names"
     pkg web
-    printf 'DB_PASSWORD: {required: true, secret: true, why: "open the database"}\n' > "$CLOUDIFY_DIR/pkg/web/.remote-vars.yaml"
+    printf 'DB_PASSWORD: {required: true, secret: true, why: "open the database"}\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/web/.remote-vars.yaml"
     mkdir -p "$CLOUDIFY_TMP/runbooks/shop/default"
     cat > "$CLOUDIFY_TMP/runbooks/shop/default/runbook.md" <<'EOF'
 ---
@@ -245,7 +245,7 @@ gets() { grep -c '^secretspec get' "$CALLS" || true; }
     rubric "environment first: a run whose secrets are all set contacts nothing"
     stub_secretspec
     pkg web
-    printf 'DB_PASSWORD: {required: true, secret: true, why: "open the database"}\n' > "$CLOUDIFY_DIR/pkg/web/.remote-vars.yaml"
+    printf 'DB_PASSWORD: {required: true, secret: true, why: "open the database"}\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/web/.remote-vars.yaml"
     printf 'install\x1fweb\x1fremote\n' > "$STEPS"
     export DB_PASSWORD=from-env CLOUDIFY_REMOTE_PWD=sudo-env
     cloudify_needs_check "install web" _direct direct "" "" "$REC" "$STEPS"
@@ -268,7 +268,7 @@ gets() { grep -c '^secretspec get' "$CALLS" || true; }
     rubric "missing working and replay secrets are read one key at a time from securevault grants"
     stub_secretspec
     pkg web
-    printf 'API_KEY: {secret: true, why: "call the API"}\n' > "$CLOUDIFY_DIR/pkg/web/.remote-vars.yaml"
+    printf 'API_KEY: {secret: true, why: "call the API"}\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/web/.remote-vars.yaml"
     printf 'web\tAPI_KEY\n' > "$REC"
     printf 'configure\x1fweb\x1fremote\n' > "$STEPS"
     printf 'CLOUDIFY_REMOTE_PWD=sudo-vault\nAPI_KEY=api-vault\n' > "$VALUES"
@@ -291,7 +291,7 @@ gets() { grep -c '^secretspec get' "$CALLS" || true; }
     rubric "refuse before any side effect with ivps's block (ADR-047)"
     stub_secretspec
     pkg web
-    printf 'DB_PASSWORD: {required: true, secret: true, why: "open the database"}\n' > "$CLOUDIFY_DIR/pkg/web/.remote-vars.yaml"
+    printf 'DB_PASSWORD: {required: true, secret: true, why: "open the database"}\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/web/.remote-vars.yaml"
     printf 'install\x1fweb\x1fremote\n' > "$STEPS"
     unset CLOUDIFY_REMOTE_PWD DB_PASSWORD
     export CLOUDIFY_NO_INPUT=1 XDG_RUNTIME_DIR="$CLOUDIFY_TMP/run"
@@ -316,7 +316,7 @@ gets() { grep -c '^secretspec get' "$CALLS" || true; }
     rubric "optional secrets are used when present and never asked for"
     stub_secretspec
     pkg web
-    printf 'API_KEY: {secret: true, why: "call the API"}\n' > "$CLOUDIFY_DIR/pkg/web/.remote-vars.yaml"
+    printf 'API_KEY: {secret: true, why: "call the API"}\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/web/.remote-vars.yaml"
     printf 'install\x1fweb\x1flocal\n' > "$STEPS"
     unset API_KEY
     export CLOUDIFY_NO_INPUT=1
@@ -329,7 +329,7 @@ gets() { grep -c '^secretspec get' "$CALLS" || true; }
     rubric "a verify or uninstall is never refused for a secret it does not use"
     stub_secretspec
     pkg web
-    printf 'DB_PASSWORD: {required: true, secret: true, why: "open the database"}\n' > "$CLOUDIFY_DIR/pkg/web/.remote-vars.yaml"
+    printf 'DB_PASSWORD: {required: true, secret: true, why: "open the database"}\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/web/.remote-vars.yaml"
     printf 'web\tDB_PASSWORD\n' > "$REC"
     printf 'verify\x1fweb\x1flocal\nuninstall\x1fweb\x1flocal\n' > "$STEPS"
     unset DB_PASSWORD
@@ -366,8 +366,8 @@ gets() { grep -c '^secretspec get' "$CALLS" || true; }
 @test "router: a bare command missing a needed secret refuses before any side effect" {
     rubric "the check runs before the deployment name is allocated and before the recipe"
     pkg web
-    printf 'touch "%s"\n' "$CLOUDIFY_TMP/recipe-ran" > "$CLOUDIFY_DIR/pkg/web/init.sh"
-    printf 'DB_PASSWORD: {required: true, secret: true, why: "open the database"}\n' > "$CLOUDIFY_DIR/pkg/web/.remote-vars.yaml"
+    printf 'touch "%s"\n' "$CLOUDIFY_TMP/recipe-ran" > "$CLOUDIFY_PKGS_REGISTRY_DIR/web/init.sh"
+    printf 'DB_PASSWORD: {required: true, secret: true, why: "open the database"}\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/web/.remote-vars.yaml"
     run_router --no-input install web
     [ "$status" -ne 0 ]
     [[ "$output" == *"cloudify install web needs secrets it could not get. Nothing was changed."* ]]
@@ -400,7 +400,7 @@ gets() { grep -c '^secretspec get' "$CALLS" || true; }
     pkg cloner
     pkg plain
     pkg app cloner
-    cat > "$CLOUDIFY_DIR/pkg/cloner/secret-needs.yaml" <<'YAML'
+    cat > "$CLOUDIFY_PKGS_REGISTRY_DIR/cloner/secret-needs.yaml" <<'YAML'
 github-token: &github-token
   key: CLOUDIFY_GITHUB_READONLY_TOKEN
   why: clone the private cloner repository from GitHub
@@ -442,30 +442,31 @@ YAML
 
 @test "working: the shipped cloning packages declare their tokens" {
     rubric "affine, play and pi-pocket clone private GitHub repos, dotfiles a private GitLab one"
-    local p
+    local p real="${CLOUDIFY_TEST_PKGS_DIR:-$CLOUDIFY_SCRIPT_DIR/pkg}"
     for p in affine play pi-pocket; do
-        CLOUDIFY_DIR="$CLOUDIFY_SCRIPT_DIR" run _cloudify_needs_working install remote "$CLOUDIFY_SCRIPT_DIR/pkg/$p/secret-needs.yaml"
+        CLOUDIFY_PKGS_REGISTRY_DIR="$real" run _cloudify_needs_working install remote "$real/$p/secret-needs.yaml"
         [ "$status" -eq 0 ]
         [[ "$output" == CLOUDIFY_GITHUB_READONLY_TOKEN$'\x1f'* ]]
     done
-    run _cloudify_needs_working install remote "$CLOUDIFY_SCRIPT_DIR/pkg/dotfiles/secret-needs.yaml"
+    run _cloudify_needs_working install remote "$real/dotfiles/secret-needs.yaml"
     [[ "$output" == CLOUDIFY_GITLABPWD$'\x1f'* ]]
     subrubric "a public clone needs no token"
-    [ ! -e "$CLOUDIFY_SCRIPT_DIR/pkg/fzf/secret-needs.yaml" ]
+    [ ! -e "$real/fzf/secret-needs.yaml" ]
 }
 
 @test "working: rclone declares its access keys and restic its repository password, for install only" {
     rubric "backup keys are declared by their packages (ADR-047) and read through the vault"
-    run _cloudify_needs_working install remote "$CLOUDIFY_SCRIPT_DIR/pkg/rclone/secret-needs.yaml"
+    local real="${CLOUDIFY_TEST_PKGS_DIR:-$CLOUDIFY_SCRIPT_DIR/pkg}"
+    run _cloudify_needs_working install remote "$real/rclone/secret-needs.yaml"
     [ "$status" -eq 0 ]
     [[ "$output" == *CLOUDIFY_RCLONE_REMOTE_ACCESSKEYID$'\x1f'* ]]
     [[ "$output" == *CLOUDIFY_RCLONE_REMOTE_SECRETACCESSKEY$'\x1f'* ]]
-    run _cloudify_needs_working install remote "$CLOUDIFY_SCRIPT_DIR/pkg/restic/secret-needs.yaml"
+    run _cloudify_needs_working install remote "$real/restic/secret-needs.yaml"
     [[ "$output" == RESTIC_PASSWORD$'\x1f'* ]]
     subrubric "verify and uninstall do not need them"
-    run _cloudify_needs_working verify remote "$CLOUDIFY_SCRIPT_DIR/pkg/restic/secret-needs.yaml"
+    run _cloudify_needs_working verify remote "$real/restic/secret-needs.yaml"
     [ -z "$output" ]
-    run _cloudify_needs_working uninstall remote "$CLOUDIFY_SCRIPT_DIR/pkg/rclone/secret-needs.yaml"
+    run _cloudify_needs_working uninstall remote "$real/rclone/secret-needs.yaml"
     [ -z "$output" ]
 }
 

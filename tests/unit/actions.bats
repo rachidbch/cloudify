@@ -5,7 +5,7 @@
 # stay unmodified.
 
 router() {
-    run bash -c "cd $CLOUDIFY_SCRIPT_DIR && CLOUDIFY_DISABLE_COLORS=true CLOUDIFY_SKIPCREDENTIALS=true CLOUDIFY_IS_LOCAL=true CLOUDIFY_DIR=$CLOUDIFY_DIR CLOUDIFY_TMP=$CLOUDIFY_TMP DEBUG=false PKG_VERIFY_TIMEOUT=1 bash cloudify $* 2>&1"
+    run bash -c "cd $CLOUDIFY_SCRIPT_DIR && CLOUDIFY_DISABLE_COLORS=true CLOUDIFY_SKIPCREDENTIALS=true CLOUDIFY_IS_LOCAL=true CLOUDIFY_TMP=$CLOUDIFY_TMP DEBUG=false PKG_VERIFY_TIMEOUT=1 bash cloudify $* 2>&1"
 }
 
 setup() {
@@ -37,8 +37,8 @@ teardown() {
 }
 
 @test "router: verify on a known package without verify.sh is a no-op success" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/novpkg"
-    echo '# recipe' > "$CLOUDIFY_DIR/pkg/novpkg/init.sh"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/novpkg"
+    echo '# recipe' > "$CLOUDIFY_PKGS_REGISTRY_DIR/novpkg/init.sh"
     router verify novpkg
     [ "$status" -eq 0 ]
 }

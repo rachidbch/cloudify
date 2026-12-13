@@ -43,8 +43,8 @@ _CLOUDIFY_RESULTS_LOADED=1
 # is unknown, not a silently mutated `1.0beta`.
 function _cloudify_result_version_of() {
     local pkg="${1:-}" token=""
-    [[ -n "$pkg" && -n "${CLOUDIFY_DIR:-}" ]] || { printf 'unknown'; return 0; }
-    token=$(head -n 1 "$CLOUDIFY_DIR/pkg/$pkg/.version" 2>/dev/null || true)
+    cloudify_package_exists "$pkg" || { printf 'unknown'; return 0; }
+    token=$(head -n 1 "$CLOUDIFY_PKGS_REGISTRY_DIR/$pkg/.version" 2>/dev/null || true)
     token="${token#"${token%%[![:space:]]*}"}"   # strip leading whitespace
     token="${token%"${token##*[![:space:]]}"}"   # strip trailing whitespace
     if [[ -n "$token" && "$token" =~ ^[A-Za-z0-9._+~:-]+$ ]]; then
@@ -62,7 +62,8 @@ function _cloudify_result_version_of() {
 # any dispatch, so those render `unknown` here - never a guessed key.
 function _cloudify_result_instance_of() {
     local pkg="${1:-}" var val
-    var=$(cat "$CLOUDIFY_DIR/pkg/$pkg/.package-instance" 2>/dev/null || true)
+    cloudify_package_exists "$pkg" || { printf 'default'; return 0; }
+    var=$(cat "$CLOUDIFY_PKGS_REGISTRY_DIR/$pkg/.package-instance" 2>/dev/null || true)
     var=$(printf '%s' "$var" | tr -d '[:space:]')
     if [[ -z "$var" ]]; then
         printf 'default'

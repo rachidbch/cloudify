@@ -204,9 +204,9 @@ valid_line() {
 }
 
 @test "install prints exactly one checkout line before its package work" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/ck"
-    printf '1.0.0\n' > "$CLOUDIFY_DIR/pkg/ck/.version"
-    printf '#!/usr/bin/env bash\n' > "$CLOUDIFY_DIR/pkg/ck/install.sh"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/ck"
+    printf '1.0.0\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/ck/.version"
+    printf '#!/usr/bin/env bash\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/ck/install.sh"
     run cloudify_install_package ck
     [ "$status" -eq 0 ]
     [ "$(grep -c '^checkout v1: ' <<< "$output")" -eq 1 ]

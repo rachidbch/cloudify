@@ -181,7 +181,7 @@ EOF
 }
 
 @test "pkg read declares names from .remote-vars and takes values from caller env" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/mypkg"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/mypkg"
     decl_write mypkg 'DECLARED_VAR'
     export DECLARED_VAR=fromenv
     cloudify_vars_pkg_read mypkg > /dev/null
@@ -190,12 +190,12 @@ EOF
 
 @test "declared names: one enumerator pins the three shapes, the trim and the order" {
     rubric "cloudify_vars_declared_names is the single .remote-vars.yaml parser"
-    mkdir -p "$CLOUDIFY_DIR/pkg/demo"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/demo"
     {
         printf '# a comment\n\nREQUIRED_ONE: {required: true}\nOPTIONAL_ONE: {}\nDEFAULTED_ONE: {default: mirror-value}\n'
         printf 'DEFAULTED_EQUALS: {default: "a=b"}  # trailing comment\n'
         printf 'REQUIRED_TWO:   {required: true}   \n'
-    } > "$CLOUDIFY_DIR/pkg/demo/.remote-vars.yaml"
+    } > "$CLOUDIFY_PKGS_REGISTRY_DIR/demo/.remote-vars.yaml"
     run cloudify_vars_declared_names demo
     [ "$status" -eq 0 ]
     [ "$(printf '%s\n' "${lines[@]}" | cut -f1)" = "$(printf '%s\n' REQUIRED_ONE OPTIONAL_ONE DEFAULTED_ONE DEFAULTED_EQUALS REQUIRED_TWO)" ]
@@ -203,7 +203,7 @@ EOF
     [ "$(printf '%s\n' "${lines[@]}" | cut -f3 | sed -n 4p)" = "a=b" ]
 
     # No declarations is empty output, never an error.
-    mkdir -p "$CLOUDIFY_DIR/pkg/empty"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/empty"
     run cloudify_vars_declared_names empty
     [ "$status" -eq 0 ]
     [ -z "$output" ]
@@ -215,7 +215,7 @@ EOF
 @test "declared names: the context candidate mirror matches the enumerator" {
     rubric "_cloudify_context_emit_declared reads the one enumerator"
     source lib/context.sh
-    mkdir -p "$CLOUDIFY_DIR/pkg/demo"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/demo"
     decl_write demo 'ALPHA' 'BETA=' 'GAMMA=x'
     run _cloudify_context_emit_declared demo
     [ "$status" -eq 0 ]
@@ -224,8 +224,8 @@ EOF
 
 @test "declared names: a yaml-declared name is declared, with its kind and mirror" {
     rubric ".remote-vars.yaml enumerates identically to the flat shapes"
-    mkdir -p "$CLOUDIFY_DIR/pkg/demo"
-    cat > "$CLOUDIFY_DIR/pkg/demo/.remote-vars.yaml" <<'EOF'
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/demo"
+    cat > "$CLOUDIFY_PKGS_REGISTRY_DIR/demo/.remote-vars.yaml" <<'EOF'
 REQUIRED_ONE: {required: true}
 OPTIONAL_ONE: {}
 DEFAULTED_ONE: {default: mirror-value}
@@ -245,12 +245,12 @@ EOF
 
 @test "declared names: a leftover flat .remote-vars fails loudly with the conversion hint" {
     rubric "the retired one-line format is an error, never silently read or skipped"
-    mkdir -p "$CLOUDIFY_DIR/pkg/demo"
-    printf 'FLAT_ONLY\n' > "$CLOUDIFY_DIR/pkg/demo/.remote-vars"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/demo"
+    printf 'FLAT_ONLY\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/demo/.remote-vars"
     run cloudify_vars_declared_names demo
     [ "$status" -ne 0 ]
     [[ "$output" == *"convert it to .remote-vars.yaml"* ]]
-    printf 'YAML_ONLY: {}\n' > "$CLOUDIFY_DIR/pkg/demo/.remote-vars.yaml"
+    printf 'YAML_ONLY: {}\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/demo/.remote-vars.yaml"
     run cloudify_vars_declared_names demo
     [ "$status" -ne 0 ]
     run _cloudify_vars_secret_names demo
@@ -259,9 +259,9 @@ EOF
 
 @test "declared names: the fixture helper writes what a hand-written declaration says" {
     rubric "tests keep the one-line fixture shapes; decl_write yields the same three fields and the same secret markers"
-    mkdir -p "$CLOUDIFY_DIR/pkg/flat" "$CLOUDIFY_DIR/pkg/yml"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/flat" "$CLOUDIFY_PKGS_REGISTRY_DIR/yml"
     decl_write flat 'secret DB_PASSWORD' 'DB_PASSWORD' 'PORT=8080' 'OPT_ONE=' 'secret API_KEY' 'API_KEY='
-    cat > "$CLOUDIFY_DIR/pkg/yml/.remote-vars.yaml" <<'EOF'
+    cat > "$CLOUDIFY_PKGS_REGISTRY_DIR/yml/.remote-vars.yaml" <<'EOF'
 DB_PASSWORD: {required: true, secret: true, why: "open the database"}
 PORT: {default: 8080}
 OPT_ONE: {}
@@ -273,8 +273,8 @@ EOF
 
 @test "declared secrets: why and needed_for are read; needed_for defaults to install and configure" {
     rubric "secret declarations carry the reason and the commands that need them (ADR-047)"
-    mkdir -p "$CLOUDIFY_DIR/pkg/demo"
-    cat > "$CLOUDIFY_DIR/pkg/demo/.remote-vars.yaml" <<'EOF'
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/demo"
+    cat > "$CLOUDIFY_PKGS_REGISTRY_DIR/demo/.remote-vars.yaml" <<'EOF'
 PLAIN: {default: x}
 ADMIN_PASSWORD: {required: true, secret: true, why: "log in as admin", needed_for: [install, configure, verify]}
 API_KEY: {secret: true}
@@ -288,8 +288,8 @@ EOF
 
 @test "declared names: a malformed yaml declaration fails loudly, naming the file and the fault" {
     rubric "an invalid name, an unknown field, a bad command word or broken yaml is an error, never a silent skip"
-    mkdir -p "$CLOUDIFY_DIR/pkg/bad"
-    local f="$CLOUDIFY_DIR/pkg/bad/.remote-vars.yaml" case
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/bad"
+    local f="$CLOUDIFY_PKGS_REGISTRY_DIR/bad/.remote-vars.yaml" case
     for case in 'lowercase: {}|invalid variable name' \
                 'X: {needed-for: [install]}|unknown field' \
                 'X: {secret: true, needed_for: [teardown]}|not teardown' \
@@ -306,8 +306,8 @@ EOF
 
 @test "declared names: a yaml declaration needs mikefarah yq v4 and says so" {
     rubric "the yq dependency is checked, never assumed (hosts get it from cloudify init)"
-    mkdir -p "$CLOUDIFY_DIR/pkg/demo" "$BATS_TEST_TMPDIR/fakebin"
-    printf 'A: {}\n' > "$CLOUDIFY_DIR/pkg/demo/.remote-vars.yaml"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/demo" "$BATS_TEST_TMPDIR/fakebin"
+    printf 'A: {}\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/demo/.remote-vars.yaml"
     printf '#!/usr/bin/env bash\necho "yq 3.4.1"\n' > "$BATS_TEST_TMPDIR/fakebin/yq"
     chmod +x "$BATS_TEST_TMPDIR/fakebin/yq"
     unset _CLOUDIFY_VARS_YQ_OK
@@ -318,11 +318,11 @@ EOF
 
 @test "shipped packages: every .remote-vars.yaml in pkg/ is a valid declaration" {
     rubric "a broken shipped declaration is caught here, before a host reads it"
-    local real="$BATS_TEST_DIRNAME/../../pkg" f pkg n=0
+    local real="${CLOUDIFY_TEST_PKGS_DIR:-$CLOUDIFY_SCRIPT_DIR/pkg}" f pkg n=0
     for f in "$real"/*/.remote-vars.yaml; do
         [[ -f "$f" ]] || continue
         pkg=$(basename "$(dirname "$f")")
-        CLOUDIFY_DIR="$BATS_TEST_DIRNAME/../.." run cloudify_vars_declared_names "$pkg"
+        CLOUDIFY_PKGS_REGISTRY_DIR="$real" run cloudify_vars_declared_names "$pkg"
         [ "$status" -eq 0 ] || { echo "$f: $output"; false; }
         n=$((n + 1))
     done
@@ -419,7 +419,7 @@ EOF
 
 @test "new control-channel names from a file store are warned and never forwarded" {
     rubric "CLOUDIFY_FORCE/NO_VERIFY/DEPLOYMENT/NODE/INSTANCE are framework-owned (T5)"
-    mkdir -p "$CLOUDIFY_DIR/pkg/walk"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/walk"
     local name
     for name in CLOUDIFY_FORCE CLOUDIFY_NO_VERIFY CLOUDIFY_DEPLOYMENT CLOUDIFY_NODE CLOUDIFY_INSTANCE; do
         subrubric "$name"
@@ -436,7 +436,7 @@ EOF
 # --- precedence walker (R1/R2/R3) ---
 
 make_walker_fixture() {
-    mkdir -p "$CLOUDIFY_DIR/pkg/walk"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/walk"
     decl_write walk 'WALK_VAR'
 }
 
@@ -492,7 +492,7 @@ make_walker_fixture() {
 }
 
 @test "walker: caller env beats an undeclared per-pkg yaml value (E14/R2)" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/walk"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/walk"
     cloudify_vars_pkg_write walk OTHER_VAR fromyaml
     export OTHER_VAR=fromenv
     _collect install walk > /dev/null 2>&1
@@ -500,9 +500,9 @@ make_walker_fixture() {
 }
 
 @test "walker: cross-package claim order — rightmost CLI arg wins (E3c)" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/pkga" "$CLOUDIFY_DIR/pkg/pkgb"
-    echo '# recipe' > "$CLOUDIFY_DIR/pkg/pkga/init.sh"
-    echo '# recipe' > "$CLOUDIFY_DIR/pkg/pkgb/init.sh"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/pkga" "$CLOUDIFY_PKGS_REGISTRY_DIR/pkgb"
+    echo '# recipe' > "$CLOUDIFY_PKGS_REGISTRY_DIR/pkga/init.sh"
+    echo '# recipe' > "$CLOUDIFY_PKGS_REGISTRY_DIR/pkgb/init.sh"
     cloudify_vars_pkg_write pkga SHARED froma
     cloudify_vars_pkg_write pkgb SHARED fromb
     unset SHARED
@@ -511,9 +511,9 @@ make_walker_fixture() {
 }
 
 @test "walker: cross-package claim order — reversed args reverse the winner (E3c)" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/pkga" "$CLOUDIFY_DIR/pkg/pkgb"
-    echo '# recipe' > "$CLOUDIFY_DIR/pkg/pkga/init.sh"
-    echo '# recipe' > "$CLOUDIFY_DIR/pkg/pkgb/init.sh"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/pkga" "$CLOUDIFY_PKGS_REGISTRY_DIR/pkgb"
+    echo '# recipe' > "$CLOUDIFY_PKGS_REGISTRY_DIR/pkga/init.sh"
+    echo '# recipe' > "$CLOUDIFY_PKGS_REGISTRY_DIR/pkgb/init.sh"
     cloudify_vars_pkg_write pkga SHARED froma
     cloudify_vars_pkg_write pkgb SHARED fromb
     unset SHARED
@@ -522,7 +522,7 @@ make_walker_fixture() {
 }
 
 @test "walker: an ambient var no source knows is not forwarded (R2)" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/walk"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/walk"
     export AMBIENT_SECRET=leak
     _collect install walk > "$CLOUDIFY_TMP/names" 2>/dev/null
     ! grep -qx AMBIENT_SECRET "$CLOUDIFY_TMP/names"
@@ -545,7 +545,7 @@ make_walker_fixture() {
 }
 
 @test "walker: non-install path forwards only the global source (I11)" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/walk"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/walk"
     printf 'GLOBAL_ONLY: g\n' > "$CLOUDIFY_CREDENTIALS_DIR/remote-vars.yaml"
     cloudify_vars_pkg_write walk PKG_ONLY p
     unset GLOBAL_ONLY PKG_ONLY
@@ -556,7 +556,7 @@ make_walker_fixture() {
 }
 
 @test "walker: reserved name from a file store is skipped and not forwarded" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/walk"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/walk"
     printf 'DEBUG: true\n' > "$CLOUDIFY_CREDENTIALS_DIR/remote-vars.yaml"
     export DEBUG=false
     _collect install walk > "$CLOUDIFY_TMP/names" 2>/dev/null
@@ -565,7 +565,7 @@ make_walker_fixture() {
 }
 
 @test "walker: a file-store @base64: value is decoded (R4)" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/walk"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/walk"
     local encoded
     encoded=$(printf 's3cr3t' | base64 -w0)
     cloudify_vars_pkg_write walk SECRET_REF "@base64:${encoded}"
@@ -575,7 +575,7 @@ make_walker_fixture() {
 }
 
 @test "walker: an unresolvable file-store reference dies (never forwards empty)" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/walk" "$(dirname "$(cloudify_vars_pkg_file walk)")"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/walk" "$(dirname "$(cloudify_vars_pkg_file walk)")"
     # Write directly: the write-time guard (branch 1b, R1b-7) rejects an unknown
     # backend, so a read-time die is only reachable from a hand-written file.
     printf 'BAD_REF: @nope:whatever\n' > "$(cloudify_vars_pkg_file walk)"
@@ -590,20 +590,18 @@ make_walker_fixture() {
     local home
     home=$(mktemp -d)
     local cfg="$CLOUDIFY_TMP/lp-config"
-    mkdir -p "$cfg/pkgs" "$CLOUDIFY_DIR/pkg/basics" "$CLOUDIFY_DIR/pkg/localtest"
-    echo '# no-op basics (test stub)' > "$CLOUDIFY_DIR/pkg/basics/init.sh"
-    cat > "$CLOUDIFY_DIR/pkg/localtest/init.sh" <<EOF
+    mkdir -p "$cfg/pkgs" "$CLOUDIFY_PKGS_REGISTRY_DIR/basics" "$CLOUDIFY_PKGS_REGISTRY_DIR/localtest"
+    echo '# no-op basics (test stub)' > "$CLOUDIFY_PKGS_REGISTRY_DIR/basics/init.sh"
+    cat > "$CLOUDIFY_PKGS_REGISTRY_DIR/localtest/init.sh" <<EOF
 echo "\${LOCAL_VAR:-unset}" > "$CLOUDIFY_TMP/local-var-out"
 EOF
     printf 'LOCAL_VAR: fromyaml\n' > "$cfg/pkgs/localtest.yaml"
 
     run env HOME="$home" \
-        CLOUDIFY_DIR="$CLOUDIFY_DIR" \
         CLOUDIFY_CREDENTIALS_DIR="$cfg" \
         CLOUDIFY_CREDENTIALS_FILE="$cfg/credentials" \
         CLOUDIFY_TMP="$CLOUDIFY_TMP" \
         CLOUDIFY_LOCAL_BIN="$CLOUDIFY_TMP/.local/bin" \
-        CLOUDIFY_SCRIPT_DIR="$CLOUDIFY_SCRIPT_DIR" \
         CLOUDIFY_SKIPCREDENTIALS=true CLOUDIFY_DISABLE_COLORS=true DEBUG=false \
         bash "$CLOUDIFY_SCRIPT_DIR/cloudify" --no-defaults --no-verify install localtest
     [ "$status" -eq 0 ]
@@ -651,7 +649,7 @@ EOF
 
 @test "secret-declarations: every audited shipped secret has an explicit marker" {
     rubric "suffix fallback does not replace declaration ownership"
-    local CLOUDIFY_DIR="$CLOUDIFY_SCRIPT_DIR" entry pkg name markers
+    local CLOUDIFY_PKGS_REGISTRY_DIR="${CLOUDIFY_TEST_PKGS_DIR:-$CLOUDIFY_SCRIPT_DIR/pkg}" entry pkg name markers
     for entry in \
         affine:AFFINE_LINEAR_API_KEY \
         k3s-server:K3S_TOKEN k3s-agent:K3S_TOKEN fixture-split:K3S_TOKEN \

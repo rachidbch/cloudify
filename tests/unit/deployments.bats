@@ -4,6 +4,7 @@
 setup() {
     source tests/helpers/common.bash
     setup_test_env
+    export CLOUDIFY_RUNBOOKS_DIR="$CLOUDIFY_TMP/runbooks"
     source lib/colors.sh && cloudify_setup_colors
     source lib/utils.sh
     source lib/packages.sh
@@ -406,8 +407,8 @@ _write_single_id_store() {
     printf 'guest\tcloudai:cloudify\tcloudai\tcloudify\tcloudify\n' > "$bindings"
     cloudify_manifest_write myapp default default "" 0123456789abcdef0123456789abcdef01234567 false "$bindings"
     # The read surface resolves the tuple from the canonical runbook path.
-    mkdir -p "$CLOUDIFY_DIR/runbooks/myapp/default"
-    printf -- '---\ntargets: guest\n---\n\n# rb\n' > "$CLOUDIFY_DIR/runbooks/myapp/default/runbook.md"
+    mkdir -p "$CLOUDIFY_RUNBOOKS_DIR/myapp/default"
+    printf -- '---\ntargets: guest\n---\n\n# rb\n' > "$CLOUDIFY_RUNBOOKS_DIR/myapp/default/runbook.md"
     local rundir
     rundir=$(cloudify_state_runs_dir myapp default default)
     mkdir -p "$rundir"

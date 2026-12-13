@@ -22,6 +22,7 @@
 setup() {
     source tests/helpers/common.bash
     setup_test_env
+    export CLOUDIFY_RUNBOOKS_DIR="$CLOUDIFY_TMP/runbooks"
 
     export HOME="$CLOUDIFY_TMP/home"
     export CLOUDIFY_CREDENTIALS_DIR="$CLOUDIFY_TMP/creds"
@@ -92,7 +93,7 @@ teardown() {
 _declare() {
     local pkg="$1"
     shift
-    mkdir -p "$CLOUDIFY_DIR/pkg/$pkg"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/$pkg"
     decl_write "$pkg" "$@"
 }
 
@@ -172,7 +173,7 @@ EOF
     unset PKG_A_TARGET PKG_B_TARGET
 
     subrubric "a canonical runbook whose two steps dispatch the two fixture packages"
-    local rb="$CLOUDIFY_DIR/runbooks/redapp/default/runbook.md"
+    local rb="$CLOUDIFY_RUNBOOKS_DIR/redapp/default/runbook.md"
     _make_runbook "$rb" <<'EOF'
 ---
 targets: a, b

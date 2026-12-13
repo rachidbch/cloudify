@@ -18,7 +18,7 @@ teardown() {
 }
 
 make_fixture() {
-    mkdir -p "$CLOUDIFY_DIR/pkg/foo"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/foo"
     decl_write foo 'K3S_TOKEN'
 }
 

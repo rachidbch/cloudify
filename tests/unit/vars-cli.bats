@@ -53,7 +53,7 @@ _collect() {
 # --- T1/T2: declaration kinds ---
 
 @test "declaration: bare NAME is required, NAME=value defaulted, NAME= optional" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/kinds"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/kinds"
     decl_write kinds 'REQ_VAR' 'DEF_VAR=fallback' 'OPT_VAR='
     printf 'REQ_VAR: g\nDEF_VAR: g\nOPT_VAR: g\n' > "$CLOUDIFY_CREDENTIALS_DIR/remote-vars.yaml"
     unset REQ_VAR DEF_VAR OPT_VAR
@@ -64,7 +64,7 @@ _collect() {
 }
 
 @test "declaration: default value is never exported as a value source (L1b2)" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/kinds"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/kinds"
     decl_write kinds 'DEF_ONLY=mirror-default'
     unset DEF_ONLY
     _collect install kinds > /dev/null 2>&1
@@ -72,7 +72,7 @@ _collect() {
 }
 
 @test "declaration: warn fires only for a required name with no value (R1b-4)" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/kinds"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/kinds"
     decl_write kinds 'REQ_VAR' 'DEF_VAR=mirror' 'OPT_VAR='
     unset REQ_VAR DEF_VAR OPT_VAR
     _collect install kinds > /dev/null 2> "$CLOUDIFY_TMP/err"
@@ -82,8 +82,8 @@ _collect() {
 }
 
 @test "declaration: tabs and CRLF are tolerated (R1b-5)" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/kinds"
-    printf 'TAB_VAR: {required: true}\t\r\n' > "$CLOUDIFY_DIR/pkg/kinds/.remote-vars.yaml"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/kinds"
+    printf 'TAB_VAR: {required: true}\t\r\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/kinds/.remote-vars.yaml"
     printf 'TAB_VAR: g\n' > "$CLOUDIFY_CREDENTIALS_DIR/remote-vars.yaml"
     unset TAB_VAR
     _collect install kinds > /dev/null 2>&1
@@ -184,7 +184,7 @@ EOF
 # --- T6: vars declared ---
 
 @test "declared: three kinds, sources, masking" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/decl"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/decl"
     decl_write decl 'REQ' 'DEF=fallback' 'OPT=' 'API_TOKEN=secret-default'
     printf 'DEF: fromglobal\n' > "$CLOUDIFY_CREDENTIALS_DIR/remote-vars.yaml"
     export REQ=fromenv
@@ -203,7 +203,7 @@ EOF
 @test "declared: unknown package dies, no declaration prints a notice" {
     run cloudify_vars_declared nope
     [ "$status" -ne 0 ]
-    mkdir -p "$CLOUDIFY_DIR/pkg/empty"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/empty"
     run cloudify_vars_declared empty
     [ "$status" -eq 0 ]
     [ "$output" = "(no declared vars)" ]
@@ -214,7 +214,6 @@ EOF
 run_router() {
     mkdir -p "$CLOUDIFY_TMP/home"
     run env HOME="$CLOUDIFY_TMP/home" \
-        CLOUDIFY_DIR="$CLOUDIFY_DIR" \
         CLOUDIFY_CREDENTIALS_DIR="$CLOUDIFY_CREDENTIALS_DIR" \
         CLOUDIFY_CREDENTIALS_FILE="$CLOUDIFY_CREDENTIALS_FILE" \
         CLOUDIFY_SKIPCREDENTIALS=true CLOUDIFY_DISABLE_COLORS=true DEBUG=false \
@@ -250,7 +249,7 @@ run_router() {
 }
 
 @test "router: vars declared end to end" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/decl"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/decl"
     decl_write decl 'REQ' 'DEF=fb' 'OPT='
     run_router vars declared decl
     [ "$status" -eq 0 ]
@@ -299,7 +298,7 @@ run_router() {
 }
 
 @test "router: vars declared --reveal shows a masked default" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/decl"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/decl"
     decl_write decl 'API_TOKEN=secret-default'
     run_router vars declared decl
     echo "$output" | grep -qxF "API_TOKEN=***"
@@ -313,7 +312,7 @@ run_router() {
 }
 
 @test "walker: uninstall forwards package vars (branch 2)" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/upkg"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/upkg"
     cloudify_vars_pkg_write upkg UP_VAR fromyaml
     unset UP_VAR
     _collect uninstall upkg > /dev/null 2>&1
@@ -342,7 +341,7 @@ run_router() {
 
 @test "secret-markers: declared display masks explicit exceptions and keeps declaration kinds" {
     rubric "an explicit marker protects a name with no recognized suffix"
-    mkdir -p "$CLOUDIFY_DIR/pkg/marked"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/marked"
     decl_write marked 'secret LICENSE' 'LICENSE=private-mirror' 'SECRET_LABEL=public-label' 'OPTIONAL='
     run cloudify_vars_declared marked
     [ "$status" -eq 0 ]
@@ -362,7 +361,7 @@ run_router() {
 
 @test "secret-scoped: show and list mask marked non-suffix names across stores" {
     rubric "changing display scope cannot expose an explicitly marked secret"
-    mkdir -p "$CLOUDIFY_DIR/pkg/marked"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/marked"
     decl_write marked 'secret LICENSE' 'LICENSE=' 'SECRET_LABEL='
     run_router vars set LICENSE private-value --global
     [ "$status" -eq 0 ]

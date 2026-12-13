@@ -727,3 +727,23 @@ Packages are opaque to the framework: a recipe writes its own units, its own con
 9. The `@backend:` lookup is removed; `@base64:` stays as an encoding for multi-line values in defaults files. The unused secret digest in the dispatch context and the all-or-nothing resupply check are removed. The plain-text credentials file is retired.
 
 **Consequences:** Deployments become replayable without hand-kept secrets, and secret-free commands stop being blocked. secretspec and securevault's provider become controller dependencies; yq v4 becomes a dependency of the controller and of every target host, because hosts re-read package declarations (amended 2026-12-07 when the build found this; Rachid chose installing yq on hosts through `cloudify init` over a home-made reader). The first deployment with a terminal costs the user the sudo and master passwords, and, until securevault accepts a value on stdin, typing the value twice. Without a terminal a deployment is not replayable until the user runs the printed store commands. Vault copying between machines stays manual. The design is recorded in PRD.md ("Secret supply, capture and replay"); the build is tracked in PLAN.md.
+
+## ADR-048: Read packages from a separate XDG register
+
+**Status:** Accepted for implementation (2026-12-13).
+
+**Context:** The installed CLI may reside outside its usual tool checkout and the package recipes follow their own release cadence.
+The package register was seeded from the tool's recipe tree.
+
+**Decision:** Use the register checkout at `$XDG_DATA_HOME/cloudify/pkg`, with `$HOME/.local/share` as the data-home default and `CLOUDIFY_PKGS_REGISTRY_DIR` as the explicit override.
+Each visible directory at the register root is one package, including the test fixtures.
+Git authenticates when the checkout is cloned.
+A missing register produces the authenticated clone instructions.
+Tool files are relative to the resolved CLI script.
+Package metadata supplies the same declaration and dispatch contracts and ivps continues to own deployment records.
+
+**Consequences:** Stage the register on controllers and targets before upgrading the tool.
+Keep the tool's bundled recipes until the read-side rollout is verified.
+The test runner archives the committed register alongside the tool in its existing SSH session.
+Cloudai uses its existing GitHub access for the private register.
+The release is `1.0.0` because existing hosts need a register checkout before upgrading.

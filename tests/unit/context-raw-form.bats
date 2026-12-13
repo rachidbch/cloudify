@@ -43,7 +43,7 @@ teardown() {
 declare_pkg() {
     local pkg="$1"
     shift
-    mkdir -p "$CLOUDIFY_DIR/pkg/$pkg"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/$pkg"
     decl_write "$pkg" "$@"
 }
 

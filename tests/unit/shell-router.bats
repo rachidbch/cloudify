@@ -40,7 +40,7 @@ unset CLOUDIFY_CONTEXT_FILE _CLOUDIFY_TMP_OWNER CLOUDIFY_TMP CLOUDIFY_CONTEXT_DI
 # payload-side worker must take its named skip, never record beside the
 # controller's. A clean remote PATH, not the controller's stubbed one.
 export PATH="/usr/local/bin:/usr/bin:/bin:$HOME/.local/bin"
-export CLOUDIFY_DIR="$PWD"
+export CLOUDIFY_PKGS_REGISTRY_DIR="${CLOUDIFY_TEST_PKGS_DIR:-$PWD/pkg}"
 bash -s
 STUB
     chmod +x "$STUB_DIR/ssh"
@@ -165,10 +165,10 @@ _run_shell_case_with_tty() {
     _create_ssh_stub
     run bash -c "
         export CLOUDIFY_DISABLE_COLORS=true CLOUDIFY_SKIPCREDENTIALS=true
-        export CLOUDIFY_IS_LOCAL=true CLOUDIFY_DIR=/tmp/cf-test CLOUDIFY_TMP=/tmp/cf-test-tmp
+        export CLOUDIFY_IS_LOCAL=true CLOUDIFY_PKGS_REGISTRY_DIR=/tmp/cf-test/pkg CLOUDIFY_TMP=/tmp/cf-test-tmp
         export DEBUG=false CLOUDIFY_HOSTPWD=test CLOUDIFY_REMOTE_USER=root
         mkdir -p /tmp/cf-test/pkg /tmp/cf-test/inventory /tmp/cf-test-tmp
-        cd /root/cloudify && bash cloudify hermes shell 2>&1
+        bash cloudify hermes shell 2>&1
     "
     [ "$status" -ne 0 ]
 }
@@ -188,10 +188,10 @@ STUB
 
     PATH="$STUB_DIR:$PATH" run bash -c "
         export CLOUDIFY_DISABLE_COLORS=true CLOUDIFY_SKIPCREDENTIALS=true
-        export CLOUDIFY_IS_LOCAL=true CLOUDIFY_DIR=/tmp/cf-test CLOUDIFY_TMP=/tmp/cf-test-tmp
+        export CLOUDIFY_IS_LOCAL=true CLOUDIFY_PKGS_REGISTRY_DIR=/tmp/cf-test/pkg CLOUDIFY_TMP=/tmp/cf-test-tmp
         export DEBUG=false CLOUDIFY_HOSTPWD=test CLOUDIFY_REMOTE_PWD=test CLOUDIFY_REMOTE_USER=root
         mkdir -p /tmp/cf-test/pkg /tmp/cf-test/inventory /tmp/cf-test-tmp
-        cd /root/cloudify && bash cloudify shell testhost echo ok 2>&1
+        bash cloudify shell testhost echo ok 2>&1
     "
 
     grep -q "root@testhost" "$STUB_DIR/ssh_calls.log"
@@ -204,24 +204,24 @@ STUB
 @test "--no-verify flag is accepted (not rejected as unknown option)" {
     # With no package after install, cloudify errors on empty package section,
     # NOT on unknown flag — proving --no-verify was parsed.
-    run bash -c "cd /root/cloudify && \
+    run bash -c "\
         CLOUDIFY_DISABLE_COLORS=true CLOUDIFY_SKIPCREDENTIALS=true \
-        CLOUDIFY_IS_LOCAL=true CLOUDIFY_DIR=/tmp/cf-router-test CLOUDIFY_TMP=/tmp/cf-router-test-tmp \
+        CLOUDIFY_IS_LOCAL=true CLOUDIFY_PKGS_REGISTRY_DIR=/tmp/cf-router-test/pkg CLOUDIFY_TMP=/tmp/cf-router-test-tmp \
         DEBUG=false bash cloudify --no-verify install 2>&1"
     [[ "$output" != *"Unknown option"* ]]
 }
 
 @test "verify subcommand runs verify.sh and exits 0 on success" {
-    # Create a package with a passing verify.sh in the test CLOUDIFY_DIR
+    # Create a package with a passing verify.sh in the test registry.
     mkdir -p /tmp/cf-router-test/pkg/vpkg
     echo '# recipe' > /tmp/cf-router-test/pkg/vpkg/init.sh
     cat > /tmp/cf-router-test/pkg/vpkg/verify.sh <<'EOF'
 pkg_verify() { return 0; }
 EOF
 
-    run bash -c "cd /root/cloudify && \
+    run bash -c "\
         CLOUDIFY_DISABLE_COLORS=true CLOUDIFY_SKIPCREDENTIALS=true \
-        CLOUDIFY_IS_LOCAL=true CLOUDIFY_DIR=/tmp/cf-router-test CLOUDIFY_TMP=/tmp/cf-router-test-tmp \
+        CLOUDIFY_IS_LOCAL=true CLOUDIFY_PKGS_REGISTRY_DIR=/tmp/cf-router-test/pkg CLOUDIFY_TMP=/tmp/cf-router-test-tmp \
         DEBUG=false bash cloudify verify vpkg 2>&1"
     [ "$status" -eq 0 ]
 }
@@ -233,9 +233,9 @@ EOF
 pkg_verify() { return 1; }
 EOF
 
-    PKG_VERIFY_TIMEOUT=1 run bash -c "cd /root/cloudify && \
+    PKG_VERIFY_TIMEOUT=1 run bash -c "\
         CLOUDIFY_DISABLE_COLORS=true CLOUDIFY_SKIPCREDENTIALS=true \
-        CLOUDIFY_IS_LOCAL=true CLOUDIFY_DIR=/tmp/cf-router-test CLOUDIFY_TMP=/tmp/cf-router-test-tmp \
+        CLOUDIFY_IS_LOCAL=true CLOUDIFY_PKGS_REGISTRY_DIR=/tmp/cf-router-test/pkg CLOUDIFY_TMP=/tmp/cf-router-test-tmp \
         DEBUG=false PKG_VERIFY_TIMEOUT=1 bash cloudify verify failvpkg 2>&1"
     [ "$status" -ne 0 ]
 }
@@ -249,9 +249,8 @@ _router_env() {
         export CLOUDIFY_DISABLE_COLORS=true CLOUDIFY_SKIPCREDENTIALS=true
         export CLOUDIFY_IS_LOCAL=true CLOUDIFY_TMP=/tmp/cf-target-test-tmp
         # The streamed tree IS the checkout for both legs: the controller's
-        # reconcile resolves parent packages against its pkg/ (CLOUDIFY_DIR
-        # would otherwise default to \$HOME/cloudify - the marker-only stub).
-        export CLOUDIFY_DIR="$PWD"
+        # reconcile resolves parent packages against its pkg/.
+        export CLOUDIFY_PKGS_REGISTRY_DIR="${CLOUDIFY_TEST_PKGS_DIR:-$PWD/pkg}"
         export DEBUG=false CLOUDIFY_HOSTPWD=test CLOUDIFY_REMOTE_PWD=test CLOUDIFY_REMOTE_USER=root
         export CLOUDIFY_NO_DEFAULTS=true
         # Isolated home: the worker's manifests and events land inside STUB_DIR,
@@ -339,7 +338,7 @@ ENV
     _create_ivps_target_stub
 
     PATH="$STUB_DIR:$PATH" run bash -c "$(_router_env)
-        cd /root/cloudify && bash cloudify --on nosuchnode: install bats-test 2>&1
+        bash cloudify --on nosuchnode: install bats-test 2>&1
     "
 
     [ "$status" -ne 0 ]
@@ -362,7 +361,7 @@ ENV
     _create_ivps_target_stub
 
     PATH="$STUB_DIR:$PATH" run bash -c "$(_router_env)
-        cd /root/cloudify && bash cloudify node use cloudai 2>&1
+        bash cloudify node use cloudai 2>&1
     "
 
     [ "$status" -eq 0 ]
@@ -370,9 +369,9 @@ ENV
 }
 
 @test "verify subcommand errors with usage when no package given" {
-    run bash -c "cd /root/cloudify && \
+    run bash -c "\
         CLOUDIFY_DISABLE_COLORS=true CLOUDIFY_SKIPCREDENTIALS=true \
-        CLOUDIFY_IS_LOCAL=true CLOUDIFY_DIR=/tmp/cf-router-test CLOUDIFY_TMP=/tmp/cf-router-test-tmp \
+        CLOUDIFY_IS_LOCAL=true CLOUDIFY_PKGS_REGISTRY_DIR=/tmp/cf-router-test/pkg CLOUDIFY_TMP=/tmp/cf-router-test-tmp \
         DEBUG=false bash cloudify verify 2>&1"
     [ "$status" -ne 0 ]
     [[ "$output" == *"Missing package"* ]]
@@ -384,7 +383,7 @@ ENV
 
 @test "real router: app without a verb prints its usage and exits non-zero" {
     run bash -c "cd $PWD && CLOUDIFY_DISABLE_COLORS=true CLOUDIFY_SKIPCREDENTIALS=true CLOUDIFY_IS_LOCAL=true \
-        CLOUDIFY_DIR=$CLOUDIFY_DIR CLOUDIFY_TMP=$CLOUDIFY_TMP DEBUG=false bash cloudify app 2>&1"
+        CLOUDIFY_TMP=$CLOUDIFY_TMP DEBUG=false bash cloudify app 2>&1"
     [ "$status" -ne 0 ]
     [[ "$output" == *"Usage: cloudify app <run>"* ]]
 }
@@ -393,7 +392,7 @@ ENV
     local verb
     for verb in reconfigure verify teardown; do
         run bash -c "cd $PWD && CLOUDIFY_DISABLE_COLORS=true CLOUDIFY_SKIPCREDENTIALS=true CLOUDIFY_IS_LOCAL=true \
-            CLOUDIFY_DIR=$CLOUDIFY_DIR CLOUDIFY_TMP=$CLOUDIFY_TMP DEBUG=false bash cloudify app $verb 2>&1"
+        CLOUDIFY_TMP=$CLOUDIFY_TMP DEBUG=false bash cloudify app $verb 2>&1"
         [ "$status" -ne 0 ]
         [[ "$output" == *"not yet available"* ]]
         [[ "$output" == *"Phase 4"* ]]
@@ -402,7 +401,7 @@ ENV
 
 @test "real router: app run on a missing application names the reference and the deployment name" {
     run bash -c "cd $PWD && CLOUDIFY_DISABLE_COLORS=true CLOUDIFY_SKIPCREDENTIALS=true CLOUDIFY_IS_LOCAL=true \
-        CLOUDIFY_DIR=$CLOUDIFY_DIR CLOUDIFY_TMP=$CLOUDIFY_TMP DEBUG=false bash cloudify app run missing/app --name prod 2>&1"
+        CLOUDIFY_TMP=$CLOUDIFY_TMP DEBUG=false bash cloudify app run missing/app --name prod 2>&1"
     [ "$status" -ne 0 ]
     [[ "$output" == *"app run missing/app --name prod"* ]]
     [[ "$output" == *"No runbook found for application 'missing/app'"* ]]
@@ -410,12 +409,12 @@ ENV
 
 @test "real router: deployment show and migrate are routed" {
     run bash -c "cd $PWD && CLOUDIFY_DISABLE_COLORS=true CLOUDIFY_SKIPCREDENTIALS=true CLOUDIFY_IS_LOCAL=true \
-        CLOUDIFY_DIR=$CLOUDIFY_DIR CLOUDIFY_TMP=$CLOUDIFY_TMP DEBUG=false bash cloudify deployment show nosuch 2>&1"
+        CLOUDIFY_TMP=$CLOUDIFY_TMP DEBUG=false bash cloudify deployment show nosuch 2>&1"
     [ "$status" -eq 0 ]
     [[ "$output" == *"deployment: nosuch"* ]]
 
     run bash -c "cd $PWD && CLOUDIFY_DISABLE_COLORS=true CLOUDIFY_SKIPCREDENTIALS=true CLOUDIFY_IS_LOCAL=true \
-        CLOUDIFY_DIR=$CLOUDIFY_DIR CLOUDIFY_TMP=$CLOUDIFY_TMP DEBUG=false bash cloudify deployment migrate nosuch 2>&1"
+        CLOUDIFY_TMP=$CLOUDIFY_TMP DEBUG=false bash cloudify deployment migrate nosuch 2>&1"
     [ "$status" -ne 0 ]
     [[ "$output" == *"--application is required"* ]]
 }
@@ -424,9 +423,10 @@ ENV
     rubric "the named verify promises an event through the dispatch worker; the localhost arm cannot keep it - die named, never lie"
     local dep_dir
     dep_dir="$CLOUDIFY_TMP/state/deployments/_direct/direct/named-verify-probe"
-    mkdir -p "$dep_dir"
+    mkdir -p "$dep_dir" "$CLOUDIFY_PKGS_REGISTRY_DIR/bats-test"
+    : > "$CLOUDIFY_PKGS_REGISTRY_DIR/bats-test/init.sh"
     run bash -c "cd $PWD && CLOUDIFY_DISABLE_COLORS=true CLOUDIFY_SKIPCREDENTIALS=true CLOUDIFY_IS_LOCAL=true \
-        CLOUDIFY_DIR=$CLOUDIFY_DIR CLOUDIFY_TMP=$CLOUDIFY_TMP CLOUDIFY_STATE_DIR=$CLOUDIFY_TMP/state DEBUG=false \
+        CLOUDIFY_TMP=$CLOUDIFY_TMP CLOUDIFY_STATE_DIR=$CLOUDIFY_TMP/state DEBUG=false \
         bash cloudify --name named-verify-probe verify bats-test 2>&1"
     [ "$status" -ne 0 ]
     [[ "$output" == *"localhost arm is not wired"* ]]

@@ -65,9 +65,9 @@ STUB
     STEPS="$CLOUDIFY_TMP/steps"
     REC="$CLOUDIFY_TMP/recorded"
     : > "$REC"
-    mkdir -p "$CLOUDIFY_DIR/pkg/web"
-    : > "$CLOUDIFY_DIR/pkg/web/init.sh"
-    printf 'DB_PASSWORD: {required: true, secret: true, why: "open the database"}\n' > "$CLOUDIFY_DIR/pkg/web/.remote-vars.yaml"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/web"
+    : > "$CLOUDIFY_PKGS_REGISTRY_DIR/web/init.sh"
+    printf 'DB_PASSWORD: {required: true, secret: true, why: "open the database"}\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/web/.remote-vars.yaml"
     printf 'install\x1fweb\x1flocal\n' > "$STEPS"
     # A terminal is simulated by an answers file (empty: nothing typed).
     export CLOUDIFY_GRANT_INPUT="$CLOUDIFY_TMP/answers"
@@ -163,7 +163,7 @@ teardown() {
 
 @test "capture: an optional first-supply input absent stays absent; a working secret is never captured" {
     rubric "only deployment inputs Cloudify was given are stored"
-    printf 'API_KEY: {secret: true, why: "call the API"}\n' > "$CLOUDIFY_DIR/pkg/web/.remote-vars.yaml"
+    printf 'API_KEY: {secret: true, why: "call the API"}\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/web/.remote-vars.yaml"
     printf 'install\x1fweb\x1fremote\n' > "$STEPS"
     unset API_KEY
     export CLOUDIFY_REMOTE_PWD=sudo-env
@@ -208,7 +208,7 @@ deployment() {
 
 @test "router: a bare install without a terminal stores nothing, ends with the store block, and logs no value" {
     rubric "the whole bare path: name minted, block at exit, no value in output or log"
-    run env HOME="$HOME" CLOUDIFY_DIR="$CLOUDIFY_DIR" CLOUDIFY_STATE_DIR="$CLOUDIFY_STATE_DIR" \
+    run env HOME="$HOME" CLOUDIFY_STATE_DIR="$CLOUDIFY_STATE_DIR" \
         CLOUDIFY_CREDENTIALS_DIR="$CLOUDIFY_CREDENTIALS_DIR" IVPS_CONFIG_DIR="$IVPS_CONFIG_DIR" \
         CLOUDIFY_TMP_ROOT="$CLOUDIFY_TMP/root" XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
         CLOUDIFY_SKIPCREDENTIALS=true CLOUDIFY_DISABLE_COLORS=true PATH="$PATH" CALLS="$CALLS" VAULT="$VAULT" \
@@ -226,8 +226,8 @@ deployment() {
 @test "secret set: a host-generated secret is stored in the vault and recorded as **** on the records that declare it" {
     rubric "cloudify deployment secret set writes the entry and records the name, never the value"
     deployment shop default prod
-    mkdir -p "$CLOUDIFY_DIR/pkg/other"
-    : > "$CLOUDIFY_DIR/pkg/other/init.sh"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/other"
+    : > "$CLOUDIFY_PKGS_REGISTRY_DIR/other/init.sh"
     local d="$IVPS_CONFIG_DIR/nodes/cloudai/box/deployments/shop/default/prod/packages"
     mkdir -p "$d/other/default"
     printf '{"schema_version": 1, "target": "server", "revision": 1, "version": "1.0", "user_forced": [], "PORT": "81"}\n' > "$d/other/default/state.json"

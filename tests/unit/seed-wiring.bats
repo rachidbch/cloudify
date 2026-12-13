@@ -48,7 +48,7 @@ setup() {
     source lib/remote.sh
     _fake_ivps
 
-    mkdir -p "$CLOUDIFY_DIR/pkg/nginx"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/nginx"
     decl_write nginx 'PORT=' 'ASET='
 
     export CLOUDIFY_CONTEXT_FILE="$CLOUDIFY_TMP/ctx"

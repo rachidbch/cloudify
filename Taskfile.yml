@@ -94,6 +94,11 @@ tasks:
     cmds:
       - bash tests/remote-bats.sh selected {{.CLI_ARGS}}
 
+  test-register:
+    desc: Prove real recipe and fixture discovery against the staged register
+    cmds:
+      - bash tests/remote-bats.sh register tests/integration/recipe-discovery.bats
+
   acceptance:
     desc: Serial acceptance batch (unit -> gate -> canary, or suites as args); receipts in results/acceptance/<run-id>/
     cmds:

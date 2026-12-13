@@ -16,18 +16,18 @@ teardown() {
 }
 
 @test "uninstall runs the package's uninstall.sh" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/good"
-    echo '# recipe' > "$CLOUDIFY_DIR/pkg/good/init.sh"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/good"
+    echo '# recipe' > "$CLOUDIFY_PKGS_REGISTRY_DIR/good/init.sh"
     touch "$CLOUDIFY_TMP/marker-good"
-    printf 'rm -f "$CLOUDIFY_TMP/marker-good"\n' > "$CLOUDIFY_DIR/pkg/good/uninstall.sh"
+    printf 'rm -f "$CLOUDIFY_TMP/marker-good"\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/good/uninstall.sh"
     run cloudify_uninstall_package good
     [ "$status" -eq 0 ]
     [ ! -f "$CLOUDIFY_TMP/marker-good" ]
 }
 
 @test "uninstall refuses a package with no uninstall leg and changes nothing" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/noleg"
-    echo '# recipe' > "$CLOUDIFY_DIR/pkg/noleg/init.sh"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/noleg"
+    echo '# recipe' > "$CLOUDIFY_PKGS_REGISTRY_DIR/noleg/init.sh"
     touch "$CLOUDIFY_TMP/marker-noleg"
     run cloudify_uninstall_package noleg
     [ "$status" -ne 0 ]
@@ -42,22 +42,22 @@ teardown() {
 }
 
 @test "uninstall collects failures and still runs the valid package" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/good" "$CLOUDIFY_DIR/pkg/noleg"
-    echo '# recipe' > "$CLOUDIFY_DIR/pkg/good/init.sh"
-    echo '# recipe' > "$CLOUDIFY_DIR/pkg/noleg/init.sh"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/good" "$CLOUDIFY_PKGS_REGISTRY_DIR/noleg"
+    echo '# recipe' > "$CLOUDIFY_PKGS_REGISTRY_DIR/good/init.sh"
+    echo '# recipe' > "$CLOUDIFY_PKGS_REGISTRY_DIR/noleg/init.sh"
     touch "$CLOUDIFY_TMP/marker-good"
-    printf 'rm -f "$CLOUDIFY_TMP/marker-good"\n' > "$CLOUDIFY_DIR/pkg/good/uninstall.sh"
+    printf 'rm -f "$CLOUDIFY_TMP/marker-good"\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/good/uninstall.sh"
     run cloudify_uninstall_package good noleg
     [ "$status" -ne 0 ]
     [ ! -f "$CLOUDIFY_TMP/marker-good" ]
 }
 
 @test "uninstall never touches dependencies" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/parent" "$CLOUDIFY_DIR/pkg/dep"
-    printf 'pkg_depends dep\n' > "$CLOUDIFY_DIR/pkg/parent/init.sh"
-    echo '# dep' > "$CLOUDIFY_DIR/pkg/dep/init.sh"
-    printf ':\n' > "$CLOUDIFY_DIR/pkg/parent/uninstall.sh"
-    printf 'rm -f "$CLOUDIFY_TMP/marker-dep"\n' > "$CLOUDIFY_DIR/pkg/dep/uninstall.sh"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/parent" "$CLOUDIFY_PKGS_REGISTRY_DIR/dep"
+    printf 'pkg_depends dep\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/parent/init.sh"
+    echo '# dep' > "$CLOUDIFY_PKGS_REGISTRY_DIR/dep/init.sh"
+    printf ':\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/parent/uninstall.sh"
+    printf 'rm -f "$CLOUDIFY_TMP/marker-dep"\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/dep/uninstall.sh"
     touch "$CLOUDIFY_TMP/marker-dep"
     run cloudify_uninstall_package parent
     [ "$status" -eq 0 ]

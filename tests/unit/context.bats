@@ -77,7 +77,7 @@ _collect() {
 declare_pkg() {
     local pkg="$1"
     shift
-    mkdir -p "$CLOUDIFY_DIR/pkg/$pkg"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/$pkg"
     decl_write "$pkg" "$@"
 }
 
@@ -85,7 +85,7 @@ declare_pkg() {
 recipe_for() {
     local pkg="$1"
     shift
-    printf 'pkg_depends %s\n' "$*" > "$CLOUDIFY_DIR/pkg/$pkg/install.sh"
+    printf 'pkg_depends %s\n' "$*" > "$CLOUDIFY_PKGS_REGISTRY_DIR/$pkg/install.sh"
 }
 
 set_deployment() { _cloudify_vars_file_set "$(_cloudify_deployment_config)" "$1" "$2"; }
@@ -134,7 +134,7 @@ candidate_file() {
     declare_pkg foo SPEC
     declare_pkg bar OTHER
     reset_stores
-    printf 'pkg_depends bar\n' > "$CLOUDIFY_DIR/pkg/foo/init.sh"
+    printf 'pkg_depends bar\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/foo/init.sh"
     cand=$(candidate_file foo)
     export CLOUDIFY_CONTEXT_FILE="$CLOUDIFY_TMP/ctx-$BATS_TEST_NUMBER"
     : > "$CLOUDIFY_CONTEXT_FILE"
@@ -465,7 +465,7 @@ candidate_file() {
     reset_stores
     local cand
     cand=$(candidate_file foo)
-    printf 'PLAIN_NAME: {secrett: true}\n' > "$CLOUDIFY_DIR/pkg/foo/.remote-vars.yaml"
+    printf 'PLAIN_NAME: {secrett: true}\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/foo/.remote-vars.yaml"
     run cloudify_context_build install "$DEP" install "$cand" foo
     [ "$status" -ne 0 ]
     [[ "$output" == *".remote-vars.yaml"*"unknown field"* ]]
@@ -819,7 +819,7 @@ candidate_file() {
 
 @test "package instance: the .package-instance marker selects the variable's resolved value" {
     declare_pkg foo "API_HOST=eu-1"
-    echo "API_HOST" > "$CLOUDIFY_DIR/pkg/foo/.package-instance"
+    echo "API_HOST" > "$CLOUDIFY_PKGS_REGISTRY_DIR/foo/.package-instance"
     reset_stores
     export API_HOST=eu-west-3
     local cand
@@ -830,7 +830,7 @@ candidate_file() {
 
 @test "package instance: a marker whose variable is not declared fails the build" {
     declare_pkg foo "API_HOST=eu-1"
-    echo "GHOST_VAR" > "$CLOUDIFY_DIR/pkg/foo/.package-instance"
+    echo "GHOST_VAR" > "$CLOUDIFY_PKGS_REGISTRY_DIR/foo/.package-instance"
     reset_stores
     unset API_HOST GHOST_VAR
     local cand
@@ -841,7 +841,7 @@ candidate_file() {
 
 @test "package instance: a declared but unsupplied marker variable fails before mutation" {
     declare_pkg foo "API_HOST="
-    echo "API_HOST" > "$CLOUDIFY_DIR/pkg/foo/.package-instance"
+    echo "API_HOST" > "$CLOUDIFY_PKGS_REGISTRY_DIR/foo/.package-instance"
     reset_stores
     unset API_HOST
     local cand
@@ -854,7 +854,7 @@ candidate_file() {
     rubric "the instance key lands in paths and result lines - a secret value can never be it"
     declare_pkg foo "SECRET_SEL=eu-1"
     decl_mark_secret foo SECRET_SEL
-    echo "SECRET_SEL" > "$CLOUDIFY_DIR/pkg/foo/.package-instance"
+    echo "SECRET_SEL" > "$CLOUDIFY_PKGS_REGISTRY_DIR/foo/.package-instance"
     reset_stores
     export SECRET_SEL=eu-west-3
     local cand
@@ -867,7 +867,7 @@ candidate_file() {
 @test "package instance: a heuristic secret name is refused as the instance key" {
     rubric "whatever the walker would mask anywhere else must not become a path component"
     declare_pkg foo "API_TOKEN=eu-1"
-    echo "API_TOKEN" > "$CLOUDIFY_DIR/pkg/foo/.package-instance"
+    echo "API_TOKEN" > "$CLOUDIFY_PKGS_REGISTRY_DIR/foo/.package-instance"
     reset_stores
     export API_TOKEN=eu-west-3
     local cand
@@ -990,7 +990,7 @@ candidate_file() {
         reset_stores
         unset SPEC LICENSE APP_TOKEN
         declare_pkg foo SPEC
-        printf 'SPEC\n' > "$CLOUDIFY_DIR/pkg/foo/.package-instance"
+        printf 'SPEC\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/foo/.package-instance"
         export CLOUDIFY_APP_MAP='' CLOUDIFY_APP_SECRET_INPUTS=''
         case "$variant" in
             marker)

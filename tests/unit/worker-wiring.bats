@@ -49,8 +49,8 @@ setup() {
     source lib/worker.sh
     _fake_ivps
 
-    mkdir -p "$CLOUDIFY_DIR/pkg/nginx"
-    printf '1.24.0\n' > "$CLOUDIFY_DIR/pkg/nginx/.version"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/nginx"
+    printf '1.24.0\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/nginx/.version"
 
     # The dispatch context: one resolved name, one covered package.
     {
@@ -137,9 +137,9 @@ res() {
 }
 
 @test "emission: a configure attempt emits one reconfigure result line" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/nginx"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/nginx"
     printf 'echo configured
-' > "$CLOUDIFY_DIR/pkg/nginx/configure.sh"
+' > "$CLOUDIFY_PKGS_REGISTRY_DIR/nginx/configure.sh"
     export CLOUDIFY_NO_VERIFY=true CLOUDIFY_RESULTS_FILE="$CLOUDIFY_TMP/collected"
     : > "$CLOUDIFY_RESULTS_FILE"
     run cloudify_configure_package nginx
@@ -148,8 +148,8 @@ res() {
 }
 
 @test "emission: an uninstall attempt emits one teardown result line" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/nginx"
-    printf 'echo gone\n' > "$CLOUDIFY_DIR/pkg/nginx/uninstall.sh"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/nginx"
+    printf 'echo gone\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/nginx/uninstall.sh"
     export CLOUDIFY_RESULTS_FILE="$CLOUDIFY_TMP/collected"
     : > "$CLOUDIFY_RESULTS_FILE"
     run cloudify_uninstall_package nginx
@@ -158,8 +158,8 @@ res() {
 }
 
 @test "emission: a failed configure emits the failure in its result line" {
-    mkdir -p "$CLOUDIFY_DIR/pkg/nginx"
-    printf 'exit 3\n' > "$CLOUDIFY_DIR/pkg/nginx/configure.sh"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/nginx"
+    printf 'exit 3\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/nginx/configure.sh"
     export CLOUDIFY_NO_VERIFY=true CLOUDIFY_RESULTS_FILE="$CLOUDIFY_TMP/collected"
     : > "$CLOUDIFY_RESULTS_FILE"
     run cloudify_configure_package nginx
@@ -178,9 +178,9 @@ res() {
 
 @test "worker: a dependency under an uncovered parent records observed, not degraded" {
     rubric "framework-descended deps (the host defaults' own pulls, e.g. pandoc under basics) are outside the dispatch's covered graph by construction - fail-closed applies only when the PARENT is covered (a true off-graph dep of the requested packages)"
-    mkdir -p "$CLOUDIFY_DIR/pkg/pandoc" "$CLOUDIFY_DIR/pkg/basics"
-    printf '1.0.0\n' > "$CLOUDIFY_DIR/pkg/pandoc/.version"
-    printf '1.0.0\n' > "$CLOUDIFY_DIR/pkg/basics/.version"
+    mkdir -p "$CLOUDIFY_PKGS_REGISTRY_DIR/pandoc" "$CLOUDIFY_PKGS_REGISTRY_DIR/basics"
+    printf '1.0.0\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/pandoc/.version"
+    printf '1.0.0\n' > "$CLOUDIFY_PKGS_REGISTRY_DIR/basics/.version"
     export CLOUDIFY_APPLICATION=web CLOUDIFY_FLAVOR=default CLOUDIFY_DEPLOYMENT_NAME=main
     cloudify_manifest_write web default main "" \
         0123456789abcdef0123456789abcdef01234567 false "$CLOUDIFY_TMP/bindings"

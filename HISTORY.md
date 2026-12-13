@@ -4,6 +4,7 @@
 
 - Implemented register lookup and authenticated clone guidance, with single-session test staging and register-backed fixtures (XDG package register, ADR-048).
 - Verified tool `ba1f459` against register `52d331d` with 316 selected checks including register discovery (`results/selected.wlyPgjeL/report.tap`), a green 156-check fragile gate with eight byte-identical payloads (`results/gate.pqh630N8/report.tap`), and ShellCheck.
+- Merged the register into `master` at `34d16a4`, fast-forwarded Cloudai's XDG checkout, and verified package discovery there with the read-side branch (XDG package register, ADR-048).
 
 ## 2026-12-13 — Skills carry a tracked version stamp (~/AGENTS.md skill rule)
 

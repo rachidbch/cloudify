@@ -15,6 +15,7 @@ setup_test_env() {
     # Create temp CLOUDIFY_DIR with mock pkg/inventory dirs
     export CLOUDIFY_TMP="$(mktemp -d /tmp/cloudify_test.XXXXXX)"
     export CLOUDIFY_DIR="$(mktemp -d /tmp/cloudify_dir_test.XXXXXX)"
+    export CLOUDIFY_PKGS_DIR="$CLOUDIFY_DIR/pkg"
     export CLOUDIFY_TEST_ORIG_DIR="$CLOUDIFY_DIR"
 
     # Create mock directories

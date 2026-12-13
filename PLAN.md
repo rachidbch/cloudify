@@ -15,6 +15,20 @@ Files hold defaults; the environment supplies values; inventory records applied 
 
 ## Approval gates
 
+### XDG package register cutover
+
+- [x] Prepare the read-side change and review it against the private package register.
+- [ ] Choose GitHub access for each provisioning host and the release version before merge and deployment.
+- [ ] Verify the register from the account that runs Cloudify on each existing host before upgrading that host.
+- [ ] After the read side is deployed and verified, remove the duplicate tool-repo recipes.
+
+The read-side change keeps the variable ladder, declaration shapes, dispatch context ownership, payload bytes, and payload transport as specified in `docs/FRAGILE.md`.
+Only the directory from which recipe metadata is read changes in the fragile modules.
+`task gate` must pass with the existing goldens.
+The test runner stages the register alongside the tool in its existing one-session transport and uses the deployed plugin interface to prove the fixture can be found.
+
+### State convergence
+
 - [x] Plan approval (G1): Rachid approved this plan, including the test-transport prerequisite and explicit existing-record conversion.
 - [x] Schema approval (G2): Rachid approved changing `schemas/v1/` in place, retaining `schema_version: 1`, and updating its validator and fixtures rather than introducing v2 (Schema v1 evolution, ADR-040).
   Recommendation: in-place v1 because no external consumers are reported; confirm that assumption before changing schemas.

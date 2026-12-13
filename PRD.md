@@ -727,6 +727,19 @@ The redesign is complete only when all of these are true:
 The Guacamole canary runs its seven real lifecycle checks inside the dedicated cloudify test host through one Tailscale SSH session (Dedicated-host canary, ADR-041).
 It does not prove remote dispatch or inventory recording; transport, state, and batch-exit remote E2E tests cover those claims separately.
 
+## Package register and XDG data (ADR-048)
+
+The package register is a separate Git checkout whose visible root directories contain the recipes, tags, and recipe metadata.
+Controllers and target hosts read the register at `$XDG_DATA_HOME/cloudify/pkg` by default, using `$HOME/.local/share` when the data-home value is unset, empty or relative.
+`CLOUDIFY_PKGS_DIR` overrides the checkout path for the account running Cloudify.
+`CLOUDIFY_DIR` identifies the tool checkout.
+Configuration uses its existing XDG config root and deployment records live in the ivps inventory.
+
+Package operations require a register checkout and report the authenticated clone command when the directory is missing.
+Git authenticates as the account doing the clone.
+Existing installations receive a register checkout before the tool upgrade.
+The tool retains its bundled recipe tree until deployed consumers have passed the register check.
+
 ## Secret supply, capture and replay (ADR-047)
 
 Cloudify reads secrets the way ivps does (ivps "secret access by grant", "secrets are read per needed key" and "optional needs" decisions), and adds one thing ivps never needs: it stores the secrets a user types at deployment time, so the deployment can be replayed.
@@ -740,7 +753,7 @@ secretspec is the only read path and securevault, behind it, the only store.
 
 ### Declaring needs
 
-A package declares its variables in `pkg/<pkg>/.remote-vars.yaml`, read with mikefarah yq v4 (version-checked before the first read, as ivps does).
+A package declares its variables in `<pkg>/.remote-vars.yaml` within the register, read with mikefarah yq v4 (version-checked before the first read, as ivps does).
 The controller and every target host read it, because the host-side child re-enumerates declarations; `cloudify init`, which runs on the host before every dispatch, installs yq when missing (Rachid's ruling 2026-12-07).
 A malformed file, an unknown field, a lowercase name or an unknown command word is an error naming the file and the fault.
 Each entry is a variable name with optional fields:

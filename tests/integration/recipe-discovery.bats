@@ -1,46 +1,39 @@
 #!/usr/bin/env bats
-# Integration tests for recipe discovery — proves the init.sh bug
+# Integration proof against the register staged by tests/remote-bats.sh.
 # bats test_tags=integration
 
+load '../helpers/report.bash'
+
 setup() {
-    source tests/helpers/integration.bash
-    setup_integration_env
+    export HOME="$BATS_TEST_TMPDIR/home"
+    export CLOUDIFY_DIR="$BATS_TEST_TMPDIR/tool"
+    export CLOUDIFY_TMP_ROOT="$BATS_TEST_TMPDIR/tmp"
+    export CLOUDIFY_SKIPCREDENTIALS=true CLOUDIFY_DISABLE_COLORS=true
+    export CLOUDIFY_PKGS_DIR="${CLOUDIFY_TEST_PKGS_DIR:?stage the register via tests/remote-bats.sh}"
+    mkdir -p "$HOME" "$CLOUDIFY_DIR"
+    printf '# CLOUDIFY PATH END\n' > "$HOME/.bashrc"
 }
 
-teardown() {
-    teardown_integration_env
-}
+@test "the CLI reads real and fixture recipes from the staged register" {
+    rubric "Finds recipes and fixture declarations from the private register with no pkg directory under CLOUDIFY_DIR"
+    [ ! -e "$CLOUDIFY_DIR/pkg" ]
 
-@test "cloudify_package_has_recipe finds recipe for basics package" {
-    run cloudify_package_has_recipe basics
+    run bash cloudify packages
     [ "$status" -eq 0 ]
-}
+    [[ " $output " =~ [[:space:]]basics[[:space:]] ]]
+    [[ " $output " =~ [[:space:]]bat[[:space:]] ]]
+    [[ " $output " =~ [[:space:]]fixture-split[[:space:]] ]]
 
-@test "cloudify_package_has_recipe finds recipe for bat package" {
-    run cloudify_package_has_recipe bat
+    run bash cloudify packages show basics bat fixture-split fixture-legacy fixture-dep-split fixture-uninstall
     [ "$status" -eq 0 ]
-}
+    [[ "$output" == *"$CLOUDIFY_PKGS_DIR/basics/init.sh"* ]]
+    [[ "$output" == *"$CLOUDIFY_PKGS_DIR/bat/init.sh"* ]]
+    [[ "$output" == *"$CLOUDIFY_PKGS_DIR/fixture-split/install.sh"* ]]
+    [[ "$output" == *"$CLOUDIFY_PKGS_DIR/fixture-legacy/init.sh"* ]]
+    [[ "$output" == *"$CLOUDIFY_PKGS_DIR/fixture-dep-split/install.sh"* ]]
+    [[ "$output" == *"$CLOUDIFY_PKGS_DIR/fixture-uninstall/install.sh"* ]]
 
-@test "cloudify_package_recipe_path returns correct path for basics" {
-    run cloudify_package_recipe_path basics
+    run bash cloudify vars declared fixture-split
     [ "$status" -eq 0 ]
-    [ "$output" = "$CLOUDIFY_DIR/pkg/basics/init.sh" ]
-}
-
-@test "cloudify_package_recipe_path returns correct path for bat" {
-    run cloudify_package_recipe_path bat
-    [ "$status" -eq 0 ]
-    [ "$output" = "$CLOUDIFY_DIR/pkg/bat/init.sh" ]
-}
-
-@test "cloudify_is_package finds real basics package" {
-    run cloudify_is_package basics
-    [ "$status" -eq 0 ]
-    [ "$output" = "basics" ]
-}
-
-@test "cloudify_is_package finds real bat package" {
-    run cloudify_is_package bat
-    [ "$status" -eq 0 ]
-    [ "$output" = "bat" ]
+    [[ "$output" == *FIXTURE* ]]
 }

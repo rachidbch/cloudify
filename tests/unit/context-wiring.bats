@@ -244,7 +244,7 @@ EOF
     ctx_pid=$!
 
     run env HOME="$home" \
-        CLOUDIFY_DIR="$CLOUDIFY_DIR" \
+        CLOUDIFY_PKGS_DIR="$CLOUDIFY_PKGS_DIR" \
         CLOUDIFY_CREDENTIALS_DIR="$cfg" \
         CLOUDIFY_CREDENTIALS_FILE="$cfg/credentials" \
         CLOUDIFY_TMP="$CLOUDIFY_TMP" \

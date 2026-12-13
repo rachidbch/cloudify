@@ -113,7 +113,7 @@ _cloudify_context_walk_pkg() {
         | sed 's/.*pkg_depends //' | tr ' ' '\n' || true)
     for dep in $deps; do
         [[ -n "$dep" ]] || continue
-        if [[ ! -d "${CLOUDIFY_DIR:-}/pkg/$dep" ]]; then
+        if ! cloudify_package_exists "$dep"; then
             _cloudify_context_report "dependency '$dep' (from '$pkg') has no cloudify package; its declared names are unknown."
         fi
         _cloudify_context_walk_pkg "$dep" "$out" "$visited"
@@ -457,7 +457,7 @@ function cloudify_context_build() {
             # The instance key is part of the package's configuration
             # (ADR-027): a .package-instance file names the variable whose
             # resolved value selects the instance; no marker means default.
-            _inst_var=$(cat "$CLOUDIFY_DIR/pkg/$_pkg/.package-instance" 2>/dev/null || true)
+            _inst_var=$(cat "$CLOUDIFY_PKGS_DIR/$_pkg/.package-instance" 2>/dev/null || true)
             _inst_val="default"
             if [[ -n "$_inst_var" ]]; then
                 _cloudify_identity_check_name "package instance variable" "$_inst_var"

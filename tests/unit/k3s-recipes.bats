@@ -15,11 +15,12 @@ setup() {
     source lib/packages.sh
     source lib/remote.sh
     export CLOUDIFY_RECIPE_FILENAME=init.sh
-    # Resolver walks CLOUDIFY_DIR — symlink the REAL recipes into the temp tree
+    # Link the real recipes into the mock register.
+    local real="${CLOUDIFY_TEST_PKGS_DIR:-$CLOUDIFY_SCRIPT_DIR/pkg}"
     for p in k3s-server k3s-agent k3s-cli; do
-        ln -s "$CLOUDIFY_SCRIPT_DIR/pkg/$p" "$CLOUDIFY_DIR/pkg/$p"
+        ln -s "$real/$p" "$CLOUDIFY_PKGS_DIR/$p"
     done
-    export REAL_PKG="$CLOUDIFY_DIR/pkg"
+    export REAL_PKG="$CLOUDIFY_PKGS_DIR"
 }
 
 teardown() {

@@ -441,6 +441,7 @@ EOF
     PATH="$STUB_DIR:$PATH" run bash -c "
         export CLOUDIFY_DISABLE_COLORS=true CLOUDIFY_SKIPCREDENTIALS=true CLOUDIFY_IS_LOCAL=true
         export CLOUDIFY_DIR='$cf' CLOUDIFY_TMP='$cf/tmp' CLOUDIFY_CREDENTIALS_DIR='$cf/creds'
+        export CLOUDIFY_PKGS_DIR='$cf/pkg'
         export CLOUDIFY_REMOTE_USER=root CLOUDIFY_REMOTE_PWD=test
         cd '$PWD' && bash cloudify app run demo --name demo --dry-run \
             --target guest=cloudai:xfce-test --target gateway=cloudai:guac 2>&1

@@ -1,5 +1,9 @@
 # Cloudify — Session History
 
+## 2026-12-13 - XDG package register read side
+
+- Implemented register lookup and authenticated clone guidance, with single-session test staging and register-backed fixtures (XDG package register, ADR-048).
+
 ## 2026-12-13 — Skills carry a tracked version stamp (~/AGENTS.md skill rule)
 
 - ~/AGENTS.md requires every skill update to bump its `version:` frontmatter in the same change; the three cloudify skills never had one, so the S3-era updates landed unstamped. All three now carry `version: 1.0.0` (first tracked stamp, the current S3-era text); future skill changes bump it in the same commit.

@@ -208,7 +208,7 @@ deployment() {
 
 @test "router: a bare install without a terminal stores nothing, ends with the store block, and logs no value" {
     rubric "the whole bare path: name minted, block at exit, no value in output or log"
-    run env HOME="$HOME" CLOUDIFY_DIR="$CLOUDIFY_DIR" CLOUDIFY_STATE_DIR="$CLOUDIFY_STATE_DIR" \
+    run env HOME="$HOME" CLOUDIFY_PKGS_DIR="$CLOUDIFY_PKGS_DIR" CLOUDIFY_STATE_DIR="$CLOUDIFY_STATE_DIR" \
         CLOUDIFY_CREDENTIALS_DIR="$CLOUDIFY_CREDENTIALS_DIR" IVPS_CONFIG_DIR="$IVPS_CONFIG_DIR" \
         CLOUDIFY_TMP_ROOT="$CLOUDIFY_TMP/root" XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
         CLOUDIFY_SKIPCREDENTIALS=true CLOUDIFY_DISABLE_COLORS=true PATH="$PATH" CALLS="$CALLS" VAULT="$VAULT" \

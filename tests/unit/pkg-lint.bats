@@ -15,6 +15,7 @@ setup() {
     source lib/remote.sh
     source lib/lint.sh
     export CLOUDIFY_DIR="$CLOUDIFY_TMP/tree"
+    export CLOUDIFY_PKGS_DIR="$CLOUDIFY_DIR/pkg"
     mkdir -p "$CLOUDIFY_DIR/pkg"
 }
 
@@ -73,6 +74,6 @@ new_pkg() { # new_pkg <name>
 
 @test "lint: the shipped tree is clean" {
     rubric "every shipped package and runbook passes its own linter"
-    CLOUDIFY_DIR="$CLOUDIFY_SCRIPT_DIR" run cloudify_lint_all
+    CLOUDIFY_PKGS_DIR="${CLOUDIFY_TEST_PKGS_DIR:-$CLOUDIFY_SCRIPT_DIR/pkg}" run cloudify_lint_all
     [ "$status" -eq 0 ]
 }

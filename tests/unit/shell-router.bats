@@ -41,6 +41,7 @@ unset CLOUDIFY_CONTEXT_FILE _CLOUDIFY_TMP_OWNER CLOUDIFY_TMP CLOUDIFY_CONTEXT_DI
 # controller's. A clean remote PATH, not the controller's stubbed one.
 export PATH="/usr/local/bin:/usr/bin:/bin:$HOME/.local/bin"
 export CLOUDIFY_DIR="$PWD"
+export CLOUDIFY_PKGS_DIR="${CLOUDIFY_TEST_PKGS_DIR:-$PWD/pkg}"
 bash -s
 STUB
     chmod +x "$STUB_DIR/ssh"
@@ -166,6 +167,7 @@ _run_shell_case_with_tty() {
     run bash -c "
         export CLOUDIFY_DISABLE_COLORS=true CLOUDIFY_SKIPCREDENTIALS=true
         export CLOUDIFY_IS_LOCAL=true CLOUDIFY_DIR=/tmp/cf-test CLOUDIFY_TMP=/tmp/cf-test-tmp
+        export CLOUDIFY_PKGS_DIR=/tmp/cf-test/pkg
         export DEBUG=false CLOUDIFY_HOSTPWD=test CLOUDIFY_REMOTE_USER=root
         mkdir -p /tmp/cf-test/pkg /tmp/cf-test/inventory /tmp/cf-test-tmp
         cd /root/cloudify && bash cloudify hermes shell 2>&1
@@ -189,6 +191,7 @@ STUB
     PATH="$STUB_DIR:$PATH" run bash -c "
         export CLOUDIFY_DISABLE_COLORS=true CLOUDIFY_SKIPCREDENTIALS=true
         export CLOUDIFY_IS_LOCAL=true CLOUDIFY_DIR=/tmp/cf-test CLOUDIFY_TMP=/tmp/cf-test-tmp
+        export CLOUDIFY_PKGS_DIR=/tmp/cf-test/pkg
         export DEBUG=false CLOUDIFY_HOSTPWD=test CLOUDIFY_REMOTE_PWD=test CLOUDIFY_REMOTE_USER=root
         mkdir -p /tmp/cf-test/pkg /tmp/cf-test/inventory /tmp/cf-test-tmp
         cd /root/cloudify && bash cloudify shell testhost echo ok 2>&1
@@ -207,6 +210,7 @@ STUB
     run bash -c "cd /root/cloudify && \
         CLOUDIFY_DISABLE_COLORS=true CLOUDIFY_SKIPCREDENTIALS=true \
         CLOUDIFY_IS_LOCAL=true CLOUDIFY_DIR=/tmp/cf-router-test CLOUDIFY_TMP=/tmp/cf-router-test-tmp \
+        CLOUDIFY_PKGS_DIR=/tmp/cf-router-test/pkg \
         DEBUG=false bash cloudify --no-verify install 2>&1"
     [[ "$output" != *"Unknown option"* ]]
 }
@@ -222,6 +226,7 @@ EOF
     run bash -c "cd /root/cloudify && \
         CLOUDIFY_DISABLE_COLORS=true CLOUDIFY_SKIPCREDENTIALS=true \
         CLOUDIFY_IS_LOCAL=true CLOUDIFY_DIR=/tmp/cf-router-test CLOUDIFY_TMP=/tmp/cf-router-test-tmp \
+        CLOUDIFY_PKGS_DIR=/tmp/cf-router-test/pkg \
         DEBUG=false bash cloudify verify vpkg 2>&1"
     [ "$status" -eq 0 ]
 }
@@ -236,6 +241,7 @@ EOF
     PKG_VERIFY_TIMEOUT=1 run bash -c "cd /root/cloudify && \
         CLOUDIFY_DISABLE_COLORS=true CLOUDIFY_SKIPCREDENTIALS=true \
         CLOUDIFY_IS_LOCAL=true CLOUDIFY_DIR=/tmp/cf-router-test CLOUDIFY_TMP=/tmp/cf-router-test-tmp \
+        CLOUDIFY_PKGS_DIR=/tmp/cf-router-test/pkg \
         DEBUG=false PKG_VERIFY_TIMEOUT=1 bash cloudify verify failvpkg 2>&1"
     [ "$status" -ne 0 ]
 }
@@ -252,6 +258,7 @@ _router_env() {
         # reconcile resolves parent packages against its pkg/ (CLOUDIFY_DIR
         # would otherwise default to \$HOME/cloudify - the marker-only stub).
         export CLOUDIFY_DIR="$PWD"
+        export CLOUDIFY_PKGS_DIR="${CLOUDIFY_TEST_PKGS_DIR:-$PWD/pkg}"
         export DEBUG=false CLOUDIFY_HOSTPWD=test CLOUDIFY_REMOTE_PWD=test CLOUDIFY_REMOTE_USER=root
         export CLOUDIFY_NO_DEFAULTS=true
         # Isolated home: the worker's manifests and events land inside STUB_DIR,
@@ -373,6 +380,7 @@ ENV
     run bash -c "cd /root/cloudify && \
         CLOUDIFY_DISABLE_COLORS=true CLOUDIFY_SKIPCREDENTIALS=true \
         CLOUDIFY_IS_LOCAL=true CLOUDIFY_DIR=/tmp/cf-router-test CLOUDIFY_TMP=/tmp/cf-router-test-tmp \
+        CLOUDIFY_PKGS_DIR=/tmp/cf-router-test/pkg \
         DEBUG=false bash cloudify verify 2>&1"
     [ "$status" -ne 0 ]
     [[ "$output" == *"Missing package"* ]]

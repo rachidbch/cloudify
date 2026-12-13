@@ -155,7 +155,7 @@ field() { # field <row> <n> - the n-th \x1f field of one need row
 }
 
 run_router() {
-    run env HOME="$HOME" CLOUDIFY_DIR="$CLOUDIFY_DIR" CLOUDIFY_STATE_DIR="$CLOUDIFY_STATE_DIR" \
+    run env HOME="$HOME" CLOUDIFY_PKGS_DIR="$CLOUDIFY_PKGS_DIR" CLOUDIFY_STATE_DIR="$CLOUDIFY_STATE_DIR" \
         CLOUDIFY_CREDENTIALS_DIR="$CLOUDIFY_CREDENTIALS_DIR" IVPS_CONFIG_DIR="$IVPS_CONFIG_DIR" \
         CLOUDIFY_TMP_ROOT="$CLOUDIFY_TMP/root" CLOUDIFY_RUNBOOKS_DIR="$CLOUDIFY_TMP/runbooks" \
         CLOUDIFY_SKIPCREDENTIALS=true CLOUDIFY_DISABLE_COLORS=true PATH="$PATH" \
@@ -442,30 +442,31 @@ YAML
 
 @test "working: the shipped cloning packages declare their tokens" {
     rubric "affine, play and pi-pocket clone private GitHub repos, dotfiles a private GitLab one"
-    local p
+    local p real="${CLOUDIFY_TEST_PKGS_DIR:-$CLOUDIFY_SCRIPT_DIR/pkg}"
     for p in affine play pi-pocket; do
-        CLOUDIFY_DIR="$CLOUDIFY_SCRIPT_DIR" run _cloudify_needs_working install remote "$CLOUDIFY_SCRIPT_DIR/pkg/$p/secret-needs.yaml"
+        CLOUDIFY_PKGS_DIR="$real" run _cloudify_needs_working install remote "$real/$p/secret-needs.yaml"
         [ "$status" -eq 0 ]
         [[ "$output" == CLOUDIFY_GITHUB_READONLY_TOKEN$'\x1f'* ]]
     done
-    run _cloudify_needs_working install remote "$CLOUDIFY_SCRIPT_DIR/pkg/dotfiles/secret-needs.yaml"
+    run _cloudify_needs_working install remote "$real/dotfiles/secret-needs.yaml"
     [[ "$output" == CLOUDIFY_GITLABPWD$'\x1f'* ]]
     subrubric "a public clone needs no token"
-    [ ! -e "$CLOUDIFY_SCRIPT_DIR/pkg/fzf/secret-needs.yaml" ]
+    [ ! -e "$real/fzf/secret-needs.yaml" ]
 }
 
 @test "working: rclone declares its access keys and restic its repository password, for install only" {
     rubric "backup keys are declared by their packages (ADR-047) and read through the vault"
-    run _cloudify_needs_working install remote "$CLOUDIFY_SCRIPT_DIR/pkg/rclone/secret-needs.yaml"
+    local real="${CLOUDIFY_TEST_PKGS_DIR:-$CLOUDIFY_SCRIPT_DIR/pkg}"
+    run _cloudify_needs_working install remote "$real/rclone/secret-needs.yaml"
     [ "$status" -eq 0 ]
     [[ "$output" == *CLOUDIFY_RCLONE_REMOTE_ACCESSKEYID$'\x1f'* ]]
     [[ "$output" == *CLOUDIFY_RCLONE_REMOTE_SECRETACCESSKEY$'\x1f'* ]]
-    run _cloudify_needs_working install remote "$CLOUDIFY_SCRIPT_DIR/pkg/restic/secret-needs.yaml"
+    run _cloudify_needs_working install remote "$real/restic/secret-needs.yaml"
     [[ "$output" == RESTIC_PASSWORD$'\x1f'* ]]
     subrubric "verify and uninstall do not need them"
-    run _cloudify_needs_working verify remote "$CLOUDIFY_SCRIPT_DIR/pkg/restic/secret-needs.yaml"
+    run _cloudify_needs_working verify remote "$real/restic/secret-needs.yaml"
     [ -z "$output" ]
-    run _cloudify_needs_working uninstall remote "$CLOUDIFY_SCRIPT_DIR/pkg/rclone/secret-needs.yaml"
+    run _cloudify_needs_working uninstall remote "$real/rclone/secret-needs.yaml"
     [ -z "$output" ]
 }
 

@@ -26,6 +26,9 @@ Cloudify installs development tools and system packages on Ubuntu/Debian machine
 git clone https://github.com/rachidbch/cloudify.git ~/cloudify
 sudo ln -sfn ~/cloudify/cloudify /usr/local/bin/cloudify
 
+# After configuring GitHub access for the private recipe register
+cloudify packages clone
+
 # Install essentials on this machine
 cloudify install basics
 
@@ -143,6 +146,18 @@ eval "$(cloudify node use cloudai)"   # sets CLOUDIFY_NODE in this shell
 ```
 
 ## Package List
+
+Cloudify reads package recipes from the `rachidbch/cloudify-pkgs` checkout.
+The default is `$XDG_DATA_HOME/cloudify/pkg`, or `~/.local/share/cloudify/pkg` if `XDG_DATA_HOME` is unset, empty or relative.
+Set `CLOUDIFY_PKGS_DIR` to use another checkout.
+`CLOUDIFY_DIR` identifies the tool checkout, and ivps inventory holds the deployment records.
+
+Clone the register on the controller and each target using the account that runs Cloudify there.
+`cloudify packages clone` uses Git's HTTPS authentication.
+`cloudify packages clone --ssh` uses Git's SSH configuration.
+Before upgrading an existing host, use its GitHub credentials to clone the register, then run `cloudify packages` there with the new tool and check the package list before routing deployment traffic to it.
+The remote bootstrap still updates the tool checkout.
+Update the register through Git under the same account and keep it paired with a tool version that supports its recipes.
 
 | Category | Packages |
 |----------|----------|
@@ -329,7 +344,8 @@ command line, and the replay's own snapshot records the values it replayed.
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `CLOUDIFY_TMP` | `/tmp/cloudify` | Temp directory for logs, exit code files, and backups. |
-| `CLOUDIFY_DIR` | `~/cloudify` | Path to the cloudify repository (used to find `pkg/` and `inventory/`). |
+| `CLOUDIFY_DIR` | `~/cloudify` | Path to the tool checkout, including its host inventory and runbooks. |
+| `CLOUDIFY_PKGS_DIR` | `$XDG_DATA_HOME/cloudify/pkg`, with `$HOME/.local/share` as the data-home default | Path to the package register checkout. |
 | `CLOUDIFY_CREDENTIALS_DIR` | `~/.config/cloudify` | XDG config directory for credentials + pkg config. |
 | `CLOUDIFY_CREDENTIALS_FILE` | `~/.config/cloudify/credentials` | System credentials file (`chmod 600`). |
 | `CLOUDIFY_SKIPCREDENTIALS` | `false` | Skip credential loading in automated contexts. |
@@ -364,12 +380,12 @@ cloudify --on @web install bat  # install on all @web hosts
 
 ### Package Tags
 
-Tag packages with empty files in `pkg/<name>/`:
+Tag packages with empty files in `<name>/` at the register root:
 
 ```
-pkg/bat/@default     # bat is a default package
-pkg/git/@basics      # git is a basic tool
-pkg/mosh/@default
+bat/@default     # bat is a default package
+git/@basics      # git is a basic tool
+mosh/@default
 ```
 
 **Two types of tags:**
@@ -379,17 +395,18 @@ pkg/mosh/@default
 | `@<tag>` | `@default`, `@web` | Grouping — used to install sets of packages (`cloudify install @web`) |
 | `#<tag>` | `#linux`, `#darwin` | Platform filtering — only install on matching OS |
 
-Tags are **files in the package directory** that travel with the git repo. When a remote host clones cloudify from GitHub, it gets the same tags. This means `@default` packages are auto-installed on both local and remote hosts — the tag resolution works identically everywhere.
+Tags travel with the register.
+Controllers and target hosts at the same register revision use the same tags to resolve `@default` packages.
 
 `@default` packages are installed automatically before any user-requested package. They represent packages that should be present on every node. `cloudify install <pkg>` triggers `cloudify_list_default_packages()` which finds all packages tagged `@default` for the current OS and installs them first.
 
 ### Remote Execution Flow
 
-When `cloudify install bat --on myhost` runs:
+When `cloudify --on myhost install bat` runs:
 
 1. **Local** cloudify parses the command, builds a payload, SSHes into `myhost`
 2. **Remote:** bootstrap gist clones/pulls `~/cloudify` from **GitHub** (not your local machine)
-3. **Remote:** `cloudify init` runs, then `cloudify install bat` runs (auto-installs `@default` packages first)
+3. **Remote:** `cloudify init` checks the register checkout, then `cloudify install bat` reads its recipe and the `@default` recipes from that checkout.
 
 **Remote hosts run code from GitHub.** Push before integration tests or your changes won't take effect.
 
@@ -418,12 +435,6 @@ lib/
   remote.sh           Remote execution via SSH with payload template + var forwarding
   shadow.sh           Shadow command loader (sources lib/shadows/*.sh)
   utils.sh            Utilities: msg, die, backup/restore, git URL parsing
-pkg/
-  <pkg>/init.sh       Package recipe (install script)
-  <pkg>/install.sh    Split pkg: install phase + guard (ADR-008)
-  <pkg>/configure.sh  Split pkg: run phase, no guard (ADR-008)
-  <pkg>/.remote-vars.yaml  Optional — var NAMES forwarded from caller env (ADR-007)
-  <pkg>/@<tag>        Tag files for filtering
 inventory/
   <host>/@<tag>       Host tag files for grouping
 runbooks/
@@ -529,17 +540,21 @@ task lint               # Run shellcheck locally
 
 The canary exercises the local CLI and Docker stack inside the test host; payload forwarding and inventory behavior have separate tests.
 It refuses leftover Guacamole state; clean it explicitly before a fresh test ladder, never during one.
+The runner archives a clean register checkout from `CLOUDIFY_PKGS_DIR` or its XDG default and sends its committed revision with the tool and tests in the same SSH session.
+Use `task test-register` to verify recipe and fixture discovery against that register revision.
 Reports are retained under `results/<suite>.<unique>/report.tap`; `results/<suite>.tap` points to the latest.
 The remaining legacy integration/snapshot tasks still need transport conversion before use; they are not an approved route around the single-SSH rule.
 
 ### Writing a Package Recipe
 
-Each package lives in `pkg/<name>/`. The only required file is `init.sh`.
+Each package has a visible directory at the register root.
+A legacy package uses `init.sh`, while a split package has `install.sh` and `configure.sh`.
+Keep bundled files with the recipe and resolve them from `${BASH_SOURCE[0]%/*}`.
 
 #### Directory structure
 
 ```
-pkg/hermes/
+hermes/
 ├── init.sh           # Required — the install recipe (or install.sh for split pkgs)
 ├── install.sh        # Split pkg: idempotent bits + install guard (ADR-008)
 ├── configure.sh      # Split pkg: run phase — rewrite unit, restart, resolve secrets (no guard)
@@ -563,7 +578,8 @@ supported (no split → runs as today).
 
 Tag files are empty files used for filtering. `@default` means the package is installed by `cloudify install default`. Create custom tags with `@<tag>` (e.g., `@web`, `@dev`).
 
-Packages with non-obvious config, exposure, or gotchas ship a `README.md` (and, if needed, a `docs/` subdir) — see `pkg/hermes/README.md` for the house style. Keep `init.sh`'s header comment lean and point at the README rather than duplicating it.
+Packages with non-obvious config, exposure, or gotchas ship a `README.md` and, if needed, a `docs/` subdirectory.
+Keep `init.sh`'s header comment lean and point at the package README.
 
 #### Recipe conventions
 

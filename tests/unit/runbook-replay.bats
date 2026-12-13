@@ -435,6 +435,7 @@ EOF
     PATH="$STUB_DIR:$PATH" run bash -c "
         export CLOUDIFY_DISABLE_COLORS=true CLOUDIFY_SKIPCREDENTIALS=true CLOUDIFY_IS_LOCAL=true
         export CLOUDIFY_DIR='$cf' CLOUDIFY_TMP='$cf/tmp' CLOUDIFY_CREDENTIALS_DIR='$cf/creds'
+        export CLOUDIFY_PKGS_DIR='$cf/pkg'
         export CLOUDIFY_REMOTE_USER=root CLOUDIFY_REMOTE_PWD=test
         cd '$PWD' && bash cloudify deployment replay demo --name demo --at 20260101T000000Z.yaml --yes 2>&1
     "

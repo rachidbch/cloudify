@@ -1114,6 +1114,7 @@ function cloudify_runbook_preflight() {
         [[ -n "$line" ]] || continue
         type="${line%%$'\t'*}"
         _cloudify_runbook_pkg_type "$type" || continue
+        cloudify_require_package_register || return 1
         rest="${line#*$'\t'}"     # drop type -> id\ttarget\tpkg\tbody
         rest="${rest#*$'\t'}"      # drop id -> target\tpkg\tbody
         rest="${rest#*$'\t'}"      # drop target -> pkg\tbody

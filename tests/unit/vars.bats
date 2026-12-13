@@ -318,11 +318,11 @@ EOF
 
 @test "shipped packages: every .remote-vars.yaml in pkg/ is a valid declaration" {
     rubric "a broken shipped declaration is caught here, before a host reads it"
-    local real="$BATS_TEST_DIRNAME/../../pkg" f pkg n=0
+    local real="${CLOUDIFY_TEST_PKGS_DIR:-$CLOUDIFY_SCRIPT_DIR/pkg}" f pkg n=0
     for f in "$real"/*/.remote-vars.yaml; do
         [[ -f "$f" ]] || continue
         pkg=$(basename "$(dirname "$f")")
-        CLOUDIFY_DIR="$BATS_TEST_DIRNAME/../.." run cloudify_vars_declared_names "$pkg"
+        CLOUDIFY_PKGS_DIR="$real" run cloudify_vars_declared_names "$pkg"
         [ "$status" -eq 0 ] || { echo "$f: $output"; false; }
         n=$((n + 1))
     done
@@ -598,7 +598,7 @@ EOF
     printf 'LOCAL_VAR: fromyaml\n' > "$cfg/pkgs/localtest.yaml"
 
     run env HOME="$home" \
-        CLOUDIFY_DIR="$CLOUDIFY_DIR" \
+        CLOUDIFY_PKGS_DIR="$CLOUDIFY_PKGS_DIR" \
         CLOUDIFY_CREDENTIALS_DIR="$cfg" \
         CLOUDIFY_CREDENTIALS_FILE="$cfg/credentials" \
         CLOUDIFY_TMP="$CLOUDIFY_TMP" \
@@ -651,7 +651,7 @@ EOF
 
 @test "secret-declarations: every audited shipped secret has an explicit marker" {
     rubric "suffix fallback does not replace declaration ownership"
-    local CLOUDIFY_DIR="$CLOUDIFY_SCRIPT_DIR" entry pkg name markers
+    local CLOUDIFY_PKGS_DIR="${CLOUDIFY_TEST_PKGS_DIR:-$CLOUDIFY_SCRIPT_DIR/pkg}" entry pkg name markers
     for entry in \
         affine:AFFINE_LINEAR_API_KEY \
         k3s-server:K3S_TOKEN k3s-agent:K3S_TOKEN fixture-split:K3S_TOKEN \

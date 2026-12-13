@@ -46,9 +46,9 @@ _cloudify_lint_needs_file() {
 # cloudify_lint_pkg <name> - lint one package's declarations.
 cloudify_lint_pkg() {
     local name="${1:?usage: cloudify_lint_pkg <name>}"
-    local root decl rows errs=0 n _k _m secret _rest
-    root=$(_cloudify_lint_root)
-    decl="$root/pkg/$name/.remote-vars.yaml"
+    cloudify_package_exists "$name" || die "Unknown package '$name'."
+    local decl rows errs=0 n _k _m secret _rest
+    decl="$CLOUDIFY_PKGS_DIR/$name/.remote-vars.yaml"
 
     if [[ -f "$decl" ]]; then
         rows=$(_cloudify_vars_yaml_rows "$decl") || { printf 'lint: %s: unreadable declarations\n' "$decl" >&2; return 1; }
@@ -61,7 +61,7 @@ cloudify_lint_pkg() {
         done <<< "$rows"
     fi
 
-    local needs="$root/pkg/$name/secret-needs.yaml"
+    local needs="$CLOUDIFY_PKGS_DIR/$name/secret-needs.yaml"
     [[ -f "$needs" ]] && { _cloudify_lint_needs_file "$needs" "pkg/$name/secret-needs.yaml" || errs=1; }
     return "$errs"
 }
@@ -75,7 +75,7 @@ cloudify_lint_all() {
 
     [[ -f "$root/secret-needs.yaml" ]] && { _cloudify_lint_needs_file "$root/secret-needs.yaml" "secret-needs.yaml" || errs=1; }
 
-    for name in "$root"/pkg/*/; do
+    for name in "$CLOUDIFY_PKGS_DIR"/*/; do
         [[ -d "$name" ]] || continue
         cloudify_lint_pkg "$(basename "$name")" || errs=1
     done

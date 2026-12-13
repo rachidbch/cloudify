@@ -17,21 +17,42 @@ fi
 
 #== SCRIPT SUB-COMMANDS: PACKAGE MANAGEMENT
 
+function cloudify_clone_package_register() {
+    local url="$_CLOUDIFY_REGISTER_HTTPS"
+    case "${1-}:$#" in
+        :0) ;;
+        --ssh:1) url=git@github.com:rachidbch/cloudify-pkgs.git ;;
+        *) die "Usage: cloudify packages clone [--ssh]" ;;
+    esac
+    mkdir -p -- "$(dirname -- "$CLOUDIFY_PKGS_DIR")"
+    command git clone -- "$url" "$CLOUDIFY_PKGS_DIR"
+}
+
 # Does a package exist ?
 # Usage:
 #   cloudify_is_package
 #   Usage:
 #       cloudify_is_package pkg                       # Test if package exist
 function cloudify_is_package() {
-    [[ $# == 0 ]] && return 1 # With no package, return false
-    local dir="$CLOUDIFY_DIR/pkg/$1"
-    [[ -d "$dir" ]] || return 1 # Not a package directory: rc is a real predicate
-    basename "$dir"            # Output contract: the name when the package exists
+    cloudify_package_exists "${1:-}" && printf '%s\n' "$1"
+}
+
+function _cloudify_register_packages() {
+    find -H "$CLOUDIFY_PKGS_DIR" -mindepth 1 -maxdepth 1 -type d ! -name '.*' -printf '%f\n'
+}
+
+function _cloudify_register_tags() (
+    cd -- "$CLOUDIFY_PKGS_DIR" || return
+    find . -mindepth 1 -maxdepth 2 -name '.*' -prune -o -path './*/*' -name "$1" -printf '%P\n'
+)
+
+function _cloudify_packages_with_tag() {
+    _cloudify_register_tags "$1" | cut -d / -f 1
 }
 
 # List packages OS tags
 function cloudify_list_packages_hashtags() {
-    find "$CLOUDIFY_DIR"/pkg -mindepth 2 -maxdepth 2 -name '#*' -exec basename {} \; | awk '!a[$0]++'
+    _cloudify_register_tags '#*' | cut -d / -f 2 | awk '!a[$0]++'
     local exitcode=$?
     [[ $exitcode == 0 ]] && echo @allos
     return $exitcode
@@ -40,7 +61,7 @@ function cloudify_list_packages_hashtags() {
 # List packages tags
 function cloudify_list_packages_tags() {
     $CLOUDIFY_IS_LOCAL && die "Error: Can't list Tags on remote hosts." 1
-    find "$CLOUDIFY_DIR"/pkg -mindepth 2 -maxdepth 2 -name '@*' -exec basename {} \; | awk '!a[$0]++'
+    _cloudify_register_tags '@*' | cut -d / -f 2 | awk '!a[$0]++'
     echo @default
     echo @all
 }
@@ -64,7 +85,7 @@ function cloudify_list_packages_by_tags() {
 
         # Without tag filter, return all packages
         # Remove packages duplicates while retaining packages order (see awk incantation below)
-        [[ $# == 0 ]] && packages_list=$(find "$CLOUDIFY_DIR"/pkg -mindepth 1 -maxdepth 1 -type d -exec basename {} \; | tr '\n' ' ')
+        [[ $# == 0 ]] && packages_list=$(_cloudify_register_packages | tr '\n' ' ')
 
         # If multiple tags are given, list the packages that have all of them
         for filter in "$@"; do
@@ -76,23 +97,21 @@ function cloudify_list_packages_by_tags() {
 
                 # If filter is a tag, filter all packages with that tag
                 if [[ $filter == @all ]]; then
-                    current_packages_list=$(find "$CLOUDIFY_DIR"/pkg -mindepth 1 -maxdepth 1 -type d -exec basename {} \; | tr '\n' ' ')
+                    current_packages_list=$(_cloudify_register_packages | tr '\n' ' ')
                 elif [[ $filter == \#* ]]; then
                     # Platform filter: a package matches when it carries this
                     # platform tag OR carries no platform tag at all (it runs on
                     # every OS). A package tagged for a DIFFERENT OS is excluded.
                     current_packages_list=$(
                         {
-                            find "$CLOUDIFY_DIR"/pkg -mindepth 2 -maxdepth 2 -name "$filter" \
-                                | while read -r d; do basename "$(dirname "$d")"; done
+                            _cloudify_packages_with_tag "$filter"
                             comm -23 \
-                                <(find "$CLOUDIFY_DIR"/pkg -mindepth 1 -maxdepth 1 -type d -exec basename {} \; | sort) \
-                                <(find "$CLOUDIFY_DIR"/pkg -mindepth 2 -maxdepth 2 -name '#*' \
-                                    | while read -r d; do basename "$(dirname "$d")"; done | sort -u)
+                                <(_cloudify_register_packages | sort) \
+                                <(_cloudify_packages_with_tag '#*' | sort -u)
                         } | tr '\n' ' '
                     )
                 else
-                    current_packages_list=$(find "$CLOUDIFY_DIR"/pkg -mindepth 2 -maxdepth 2 -name "$filter" | while read -r d; do basename "$(dirname "$d")"; done | tr '\n' ' ')
+                    current_packages_list=$(_cloudify_packages_with_tag "$filter" | tr '\n' ' ')
                 fi
 
                 if [[ -z $packages_list ]]; then
@@ -150,23 +169,25 @@ function cloudify_package_has_recipe() {
 # install.sh is preferred when present (split pkg, ADR-008), init.sh is the
 # legacy fallback.
 function cloudify_package_recipe_path() {
+    local pkg="${1:-}"
+    [[ -n "$pkg" ]] || die "Missing argument: package name"
+    cloudify_package_exists "$pkg" || return 1
+
     local os
     local distro
     local version
     os=$(cloudify_osdetect --os)
     distro=$(cloudify_osdetect --distro)
     version=$(cloudify_osdetect --version)
-    local pkg="$1"
     local explicit_filename="${2:-}"
-
-    [[ -z $1 ]] && die "Missing argument: package name"
+    local dir="$CLOUDIFY_PKGS_DIR/$pkg"
 
     # Filenames to try: explicit (e.g. configure.sh), or install.sh preferred
     # for split pkgs with init.sh as legacy fallback (ADR-008 back-compat).
     local -a filenames=()
     if [[ -n "$explicit_filename" ]]; then
         filenames=("$explicit_filename")
-    elif [[ -f "$CLOUDIFY_DIR/pkg/$pkg/install.sh" ]]; then
+    elif [[ -f "$dir/install.sh" ]]; then
         filenames=(install.sh init.sh)
     else
         filenames=(init.sh)
@@ -176,19 +197,19 @@ function cloudify_package_recipe_path() {
     local recipe
     local filename
     for filename in "${filenames[@]}"; do
-        recipe="$CLOUDIFY_DIR/pkg/${pkg}/${version}.${distro}.${os}.${filename}"
+        recipe="$dir/${version}.${distro}.${os}.${filename}"
         [[ -n $version ]] && [[ -n $distro ]] && [[ -n $os ]] &&
             [[ -f "$recipe" ]] && echo "$recipe" && return 0
 
-        recipe="$CLOUDIFY_DIR/pkg/${pkg}/${distro}.${os}.${filename}"
+        recipe="$dir/${distro}.${os}.${filename}"
         [[ -n $distro ]] && [[ -n $os ]] &&
             [[ -f "$recipe" ]] && echo "$recipe" && return 0
 
-        recipe="$CLOUDIFY_DIR/pkg/${pkg}/${os}.${filename}"
+        recipe="$dir/${os}.${filename}"
         [[ -n $os ]] &&
             [[ -f "$recipe" ]] && echo "$recipe" && return 0
 
-        recipe="$CLOUDIFY_DIR/pkg/${pkg}/${filename}"
+        recipe="$dir/$filename"
         [[ -f "$recipe" ]] && echo "$recipe" && return 0
     done
 
@@ -259,10 +280,6 @@ function cloudify_print_package_recipe() {
                 msg "${GREEN}${pkg%%*( )} cloudify package code\n${RESET}"
                 msg "${GREEN}>> Recipe: ${package_recipe_path}${RESET}"
                 cat "$package_recipe_path"
-                # We use bash expansion to trim spaces at the end of the package name
-                # Kept this line because it was doing fine with this weird variable subsitution incantation that I don't understand
-                # Something tells me that this was fixing a bug that has yet to come and bite me....
-                # cat "$CLOUDIFY_DIR"/pkg/${pkg%%*( )}/${pkg_init_file}
             else
                 msg "${GREEN}No recipe found for package \"${pkg}\".${RESET}"
             fi
@@ -356,7 +373,7 @@ function cloudify_uninstall_package {
             msg "${RED}Error: Illegal tag. cloudify_uninstall_package does not accept tags. Ignoring \"$pkg\".${RESET}"
             continue
         fi
-        if [[ ! -d "$CLOUDIFY_DIR/pkg/$pkg" ]]; then
+        if ! cloudify_package_exists "$pkg"; then
             msg "${RED}Error: Not a cloudify package: $pkg${RESET}"
             failed_packages+=("$pkg")
             cloudify_result_emit - "$pkg" teardown uninstall 1 not-run unknown

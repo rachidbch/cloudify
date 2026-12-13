@@ -18,6 +18,7 @@ function usage() {
         cloudify --no-input ...                         never prompt or wait for a grant; a missing secret refuses
         cloudify init                                   Full setup: PATH, tools (once per machine)
         cloudify packages|pkgs                          list installable packages
+        cloudify packages clone [--ssh]                 clone the package register using Git authentication
         cloudify packages|pkgs default                  list default packages
         cloudify add | a <pkg>                          install package on local machine
         cloudify add | a  default                       install default packages on local machine
@@ -96,6 +97,10 @@ export CLOUDIFY_CONTEXT_DIR="${CLOUDIFY_TMP}/context"
 #== ENVIRONMENT
 : "${CLOUDIFY_IS_LOCAL:=true}" && export CLOUDIFY_IS_LOCAL
 : "${CLOUDIFY_DIR:=$HOME/cloudify}" && export CLOUDIFY_DIR
+_cloudify_data_home="${XDG_DATA_HOME:-}"
+[[ "$_cloudify_data_home" == /* ]] || _cloudify_data_home="$HOME/.local/share"
+: "${CLOUDIFY_PKGS_DIR:=$_cloudify_data_home/cloudify/pkg}" && export CLOUDIFY_PKGS_DIR
+unset _cloudify_data_home
 export CLOUDIFY_INIT_COOKIE="$CLOUDIFY_DIR/.initialized"
 : "${CLOUDIFY_DISABLE_COLORS:=false}" && export CLOUDIFY_DISABLE_COLORS
 : "${CLOUDIFY_UPDATE_DELAY:=30}" && export CLOUDIFY_UPDATE_DELAY
@@ -359,7 +364,7 @@ function _cloudify_execute_package_action() {
             _rc=0
             cloudify_results_print_checkout
             for _vpkg in "${pkgs[@]}"; do
-                [[ -d "$CLOUDIFY_DIR/pkg/$_vpkg" ]] || die "Not a cloudify package: $_vpkg"
+                cloudify_package_exists "$_vpkg" || die "Not a cloudify package: $_vpkg"
                 _cloudify_verify_seed_env "$_vpkg"
                 local _vverif=failed _vrc=1
                 if _cloudify_run_verify "$_vpkg"; then _vverif=ok; _vrc=0; else _rc=1; fi
@@ -383,6 +388,15 @@ function _cloudify_dispatch() {
     local packages="$3"
 
     [[ "$packages" == *--install || "$packages" == *--configure || "$packages" == *--uninstall ]] && die "Cloudify usage error: Empty package section."
+    cloudify_require_package_register || return 1
+    local package_arg
+    local -a package_args=()
+    read -ra package_args <<< "$packages"
+    for package_arg in "${package_args[@]}"; do
+        if [[ "$package_arg" == .* || ( "$package_arg" != */* && -f "$CLOUDIFY_PKGS_DIR/$package_arg" ) ]]; then
+            die "Not a cloudify package: $package_arg"
+        fi
+    done
     # The needs check (ADR-047): once per run, before the name is allocated
     # and before any side effect; it may read the remote sudo password itself.
     cloudify_needs_dispatch_check "$action" "$hosts" "$packages"
@@ -601,6 +615,7 @@ function main() {
             export CLOUDIFY_FORCE=true
             ;;
         init)
+            cloudify_require_package_register
             # yq reads package declarations on every host (ADR-047); checked on
             # every init, before the once-per-machine cookie.
             cloudify_ensure_yq
@@ -615,7 +630,7 @@ function main() {
             cloudify_install_package required
             command -v rsync >/dev/null 2>&1 || cloudify_install_package rsync
             # shellcheck source=/dev/null
-            if ! source "$CLOUDIFY_DIR"/pkg/askpassstars/present.sh 2>/dev/null; then
+            if ! source "$CLOUDIFY_PKGS_DIR"/askpassstars/present.sh 2>/dev/null; then
                 SKIPDONEMESSAGE=true cloudify_install_package askpassstars
             fi
             touch "$CLOUDIFY_INIT_COOKIE"
@@ -633,6 +648,12 @@ function main() {
             ;;
         packages | pkg)
             shift
+            if [[ "${1-}" == "clone" ]]; then
+                shift
+                cloudify_clone_package_register "$@"
+                break
+            fi
+            cloudify_require_package_register
             cloudify_init_paths
             if [[ "${1-}" == "show" ]]; then
                 shift && cloudify_print_package_recipe "$@"
@@ -703,6 +724,7 @@ function main() {
             ;;
         lint)
             shift
+            cloudify_require_package_register
             if (( $# )); then cloudify_lint_pkg "$1"; else cloudify_lint_all; fi
             break
             ;;
@@ -777,6 +799,7 @@ function main() {
                 declared)
                     _cloudify_vars_parse_args "$@"
                     [[ $_CV_JSON -eq 0 && $_CV_RESOLVE -eq 0 && "$_CV_VALUE_MODE" == literal && "$_CV_SCOPE" == ambient ]] || die "vars declared: invalid flag."
+                    cloudify_require_package_register
                     cloudify_vars_declared "${_CV_POS[0]:-}" "$_CV_SOURCES" "$_CV_REVEAL"
                     ;;
                 *)

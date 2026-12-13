@@ -27,7 +27,7 @@ default). No localhost fallback.
 ```bash
 cloudify install|inst|i <pkg...>          # local install (auto-installs @default first)
 cloudify --on <host|@tag> install <pkg>   # remote install, parallel across hosts
-cloudify uninstall|remove|rem|r <pkg>     # uninstall (needs pkg/uninstall.sh)
+cloudify uninstall|remove|rem|r <pkg>     # uninstall (needs <pkg>/uninstall.sh in registry)
 cloudify verify <pkg>                     # verify-only (local)
 cloudify --on <host> verify <pkg>         # verify-only on a host
 cloudify --verify install <pkg>           # verify-only alias
@@ -35,7 +35,7 @@ cloudify --no-verify install <pkg>        # skip verify
 cloudify --no-defaults install <pkg>      # install only basics (not full @default)
 cloudify --clear-data install <pkg>       # wipe persistent data, force reinstall
 
-cloudify packages [@tag|default|show <pkg>]   # list by tag, or print recipe
+cloudify packages [@tag|default|show <pkg>|clone [--ssh]]  # list, show, or clone registry
 cloudify hosts [@tag]                          # inventory, filtered by tag
 cloudify host <host> / info <host> [ipv4|ipv6] # single-host status / container IP
 cloudify <host> shell|-i / exec <host> '<cmd>' # interactive / non-interactive SSH
@@ -76,7 +76,8 @@ Every run auto-logs; on failure it prints `Log: /tmp/cloudify/logs/<ts>.log` (re
 
 ## Key facts
 
-- Remote hosts pull from GitHub, not your checkout.
+- Recipes live in the private `rachidbch/cloudify-pkgs` registry, read from `$XDG_DATA_HOME/cloudify/pkg` (default `~/.local/share/cloudify/pkg`, override `CLOUDIFY_PKGS_REGISTRY_DIR`). Clone it with `cloudify packages clone [--ssh]` under the account running Cloudify on the controller and each target host; a missing registry fails with the clone command and auth requirement.
+- Remote hosts pull the tool from GitHub (`~/cloudify`), not your local checkout, and read recipes from their own XDG registry checkout.
 - `@default` packages auto-install before any requested package. Install verifies by default (`verify.sh` opt-in, deps deep-verified).
 - `CLOUDIFY_FORCE` = explicit installs; unset for `pkg_depends` pulls. `--clear-data` implies FORCE and wipes persistent data.
 - `uninstall` runs the package's optional `uninstall.sh`. No leg = clear error, nothing changed, non-zero exit. Dependencies are never removed; verify is not run.
@@ -85,7 +86,7 @@ Every run auto-logs; on failure it prints `Log: /tmp/cloudify/logs/<ts>.log` (re
 
 - No credentials file. Non-secrets (`CLOUDIFY_REMOTE_USER`, `CLOUDIFY_GITHUBUSER`, `CLOUDIFY_GITLABUSER`) live in `~/.config/cloudify/config`; secrets come from the environment, then the vault.
 - Every run checks its needs once, before any change: environment first, then one vault read per missing key. With a terminal it waits for you to `sudo sv grant` and paste the `SV_TOKEN=...` line (`q` aborts); without one (`--no-input`) it refuses, printing the grant and re-run lines.
-- Working secrets (sudo passwords, git tokens, rclone/restic keys) are the owner's: stored once at `CLOUDIFY/credentials/<NAME>`, declared in `pkg/<pkg>/secret-needs.yaml`, never captured. Git auth on hosts needs `CLOUDIFY_GITHUB_READONLY_TOKEN`.
+- Working secrets (sudo passwords, git tokens, rclone/restic keys) are the owner's: stored once at `CLOUDIFY/credentials/<NAME>`, declared in `<pkg>/secret-needs.yaml` in the package registry (and root `secret-needs.yaml`), never captured. Git auth on hosts needs `CLOUDIFY_GITHUB_READONLY_TOKEN`.
 - Deployment inputs are captured to the vault on first supply (`CLOUDIFY/<app>/<flavor>/<dep>/<NAME>`) and replayed from it.
 - `cloudify --needed-secrets <command args> [--json]`: what a command needs, why, and the grant line; contacts nothing.
 - Forwarding: only vars on the envsubst allow-list reach a host; others are inert.

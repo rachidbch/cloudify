@@ -33,10 +33,10 @@ description: Use when writing, upgrading or modifying cloudify packages. For usi
 
 ## Layout
 
-`pkg/<name>/`:
-- `init.sh` required (legacy), or `install.sh` + `configure.sh` (split, ADR-008).
+Recipes live in the private `rachidbch/cloudify-pkgs` registry, cloned at `$XDG_DATA_HOME/cloudify/pkg` (default `~/.local/share/cloudify/pkg`, override `CLOUDIFY_PKGS_REGISTRY_DIR`). Each visible `<name>/` directory at the registry root is one package (root files `README.md`, `HISTORY.md`, `ADR.md` and `.git` are tooling, ignored):
+- `init.sh` required (legacy), or `install.sh` + `configure.sh` (split, ADR-008). Resolve bundled files beside the script via `${BASH_SOURCE[0]%/*}`.
 - `.version` required: the package's declared version, one line (e.g. `1.0.0`); bump it when the package meaningfully changes. Framework reads it for the package's `result v1:` line and the inventory; missing/empty/off-charset records the attempt failed. Never probed from the machine - packages are opaque, devs trusted.
-- optional `uninstall.sh`, `verify.sh` (`pkg_verify()`), `@default` (empty tag), `#<os>` (platform filter), `.remote-vars.yaml`, `README.md`.
+- optional `uninstall.sh`, `verify.sh` (`pkg_verify()`), `@default` (empty tag), `#<os>` (platform filter), `.remote-vars.yaml`, `secret-needs.yaml`, `README.md`.
 
 Lifecycle: install provisions (create-if-absent, never mutates existing config), configure configures (run phase, converges), uninstall tears down.
 No `uninstall.sh` = clear error, nothing changed, non-zero. Dependencies are never removed.
@@ -74,7 +74,7 @@ Recipes run with errexit suspended (sourced inside `if ! ( ... )`): bare failure
 It never supplies a value; the recipe default stays runtime truth; keep the two in sync.
 `cloudify vars declared <pkg>` prints the kinds (`--sources` adds the source).
 Precedence: recipe default < global < package < deployment < caller env.
-Secrets via `--stdin`; a value may be `@base64:<b64>` (multi-line) or `@<backend>:<locator>` (`@@` escapes a literal `@`).
+A stored value may be `@base64:<b64>` (multi-line; `@@` escapes a literal `@`); every other `@backend:locator` form is refused (Secret capture to securevault, ADR-047). Secret-classified names are refused in var stores - they come from the environment or the vault (working secrets declared in `secret-needs.yaml`).
 
 ## Verify
 
@@ -88,11 +88,11 @@ Ladder, advance only when the current level is green: L0 `shellcheck` + `bash -n
 
 ### Run
 - Scope by blast radius: the smallest set that can catch the change. Never debug with the full suite or E2E.
-- Interface: `task test-unit`, `task test-integration:<pkg>`.
+- Interface: `task test-register` (recipe/fixture discovery), `task test-integration:<pkg>`, `task test-unit`, `task lint` (tool + registry recipes).
 - Long runs go in the background; the run streams to `results/<name>.tap`. Poll it with plain `tail`, raw, no grep/sed. Never invent a log or an exit marker.
 - Read cloudify's own log live: `/tmp/cloudify/logs/<ts>.log`.
 - After a snapshot restore or container launch, wait for SSH/tailnet readiness before asserting.
-- E2E once, at the end, on final HEAD. Never push WIP to GitHub for tests: `task sync` (see cloudify-dev) puts the tree on the host; dispatch with `CLOUDIFY_DEVELOPMENT_OVERRIDE=1`.
+- E2E once, at the end, on final HEAD. Never push WIP to GitHub for tests: `task sync` (see cloudify-dev) mirrors the tool tree on the host (dispatch with `CLOUDIFY_DEVELOPMENT_OVERRIDE=1`). For `tests/remote-bats.sh` (including `task test-register`), commit registry changes first - it archives the clean committed registry checkout. Push the registry before the tool when both change.
 
 ### Write
 - Every `@test` opens with `rubric "<claim>"`; phases use `subrubric`; actions use `step` (`tests/helpers/report.bash`), timestamped.
@@ -105,7 +105,7 @@ Ladder, advance only when the current level is green: L0 `shellcheck` + `bash -n
 ## Security
 
 - A recipe may persist plaintext only in its own 0600 state files; never write a secret into the repo, never print one.
-- A config file a service reads (compose `.env`) may hold a secret; keep it 0600. Cloudify state carries a reference (`@<backend>:<locator>`), not the plaintext.
+- A config file a service reads (compose `.env`) may hold a secret; keep it 0600. Cloudify records and snapshots carry `****` for secrets - names only, never values, digests or provider addresses (Secret capture to securevault, ADR-047).
 
 ## References
 

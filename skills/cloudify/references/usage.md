@@ -13,7 +13,7 @@ cloudify --on @web install nginx        # by tag
 cloudify uninstall neovim               # remote: prepend --on <host>
 ```
 
-**Remote flow:** cloudify SSHes in → bootstrap gist clones/pulls `~/cloudify` from **GitHub** → `cloudify init` → `cloudify install <pkg>` (auto-installs `@default` first). Remote runs GitHub code, **not your checkout** → push before testing remote changes.
+**Remote flow:** cloudify SSHes in -> bootstrap gist clones/pulls `~/cloudify` from **GitHub** -> `cloudify init` checks the host's package registry -> `cloudify install <pkg>` reads recipes from `$XDG_DATA_HOME/cloudify/pkg` (default `~/.local/share/cloudify/pkg`, auto-installs `@default` first). Each target needs its own cloned registry (`cloudify packages clone [--ssh]`) under the account running Cloudify; push changes before remote runs.
 
 ## Host inventory
 
@@ -32,7 +32,7 @@ cloudify exec myserver 'uptime'  # run a command
 
 ## Package tags
 
-Empty files in `pkg/<name>/`:
+Empty files in `<name>/` at the package registry root (`~/.local/share/cloudify/pkg`):
 
 | File | Effect |
 |------|--------|
@@ -40,7 +40,7 @@ Empty files in `pkg/<name>/`:
 | `@<tag>` | grouping — `cloudify install @web` installs the set |
 | `#<tag>` | platform filter — install only on matching OS (e.g. `#linux`) |
 
-Tags travel with the repo, so they resolve identically on remote clones.
+Tags travel with the package registry, so controllers and hosts on the same registry revision resolve identical sets.
 
 ## Verification
 
@@ -84,7 +84,7 @@ WEBUI_ADMIN_EMAIL: "admin@example.com"
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `CLOUDIFY_TMP` | `/tmp/cloudify` | logs, exit codes, backups |
-| `CLOUDIFY_DIR` | `~/cloudify` | repo path (`pkg/`, `inventory/`) |
+| `CLOUDIFY_PKGS_REGISTRY_DIR` | `$XDG_DATA_HOME/cloudify/pkg` (fallback `~/.local/share/cloudify/pkg`) | package registry checkout override |
 | `CLOUDIFY_CREDENTIALS_DIR` | `~/.config/cloudify` | config root override |
 | `CLOUDIFY_NO_INPUT` | `false` | refuse on missing secrets instead of waiting |
 | `CLOUDIFY_GRANT_WAIT` | `600` | seconds a terminal run waits for a grant |

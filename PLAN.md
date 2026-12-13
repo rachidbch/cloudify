@@ -18,8 +18,8 @@ Files hold defaults; the environment supplies values; inventory records applied 
 ### XDG package register cutover
 
 - [x] Prepare the read-side change and review it against the private package register.
-- [ ] Choose GitHub access for each provisioning host and the release version before merge and deployment.
-- [ ] Verify the register from the account that runs Cloudify on every existing host before merging into the tool branch those hosts fetch automatically.
+- [x] Use Cloudai's existing GitHub access for its two checkouts and release the tool as `1.0.0`.
+- [x] Verify Cloudai's register under the account that runs Cloudify before merging the tool. The register is at `34d16a4`, and the read-side branch listed packages from it.
 - [ ] After the read side is deployed and verified, remove the duplicate tool-repo recipes.
 
 The read-side change keeps the variable ladder, declaration shapes, dispatch context ownership, payload bytes, and payload transport as specified in `docs/FRAGILE.md`.

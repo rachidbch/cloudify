@@ -1,5 +1,9 @@
 # Cloudify — Session History
 
+## 2026-12-13 — The `cloudify` skill catches up with S3
+
+- The user-facing skill still documented the retired `cloudify credentials` command and credentials file, `@<backend>:<locator>` references, `CLOUDIFY_SKIPCREDENTIALS`, and the old vault model. Rewritten across SKILL.md and the usage/troubleshooting references: environment-then-vault supply, the needs check and its grant-wait (`SV_TOKEN` paste, `--no-input`), working secrets (`secret-needs.yaml`, `CLOUDIFY/credentials/`), input capture/replay, `deployment secret set`, `--needed-secrets`, `cloudify lint`, the `~/.config/cloudify/config` settings file, `@base64:` as the only stored encoding, and `****`-only records. The skill deploys via pf after this branch merges (`pf install --only cloudify` per machine).
+
 ## 2026-12-11 — S3 closed: live run confirmed, probe torn down
 
 - Rachid confirmed the live run (2026-12-11). Teardown: `uninstall secret-probe` on the test host removed `~/.secret-probe`; `deployment list` is empty, host mirror intact. One wrinkle to keep an eye on: the uninstall printed a transient `_direct/direct/secret-probe-3` name although `--name probe-live2` was given before the verb - `--name` placement before the verb may not be honored on uninstall; end state verified clean regardless.

@@ -57,17 +57,17 @@ Slow first-starts → raise the timeout in `~/.config/cloudify/pkgs/<pkg>.yaml`:
 PKG_VERIFY_TIMEOUT: 120
 ```
 
-## Credentials
+## Secrets & settings
 
-Stored in `~/.config/cloudify/credentials` (XDG, chmod 600); three sections: `remote`, `github`, `gitlab`.
+No credentials file (ADR-047). Settings that are not secrets go in `~/.config/cloudify/config` (`NAME=value`): `CLOUDIFY_REMOTE_USER` (default: your login name), `CLOUDIFY_GITHUBUSER`, `CLOUDIFY_GITLABUSER`; the environment wins.
+
+Secrets come from the environment, then the vault. Store each working secret once:
 
 ```bash
-cloudify credentials                 # set all interactively
-cloudify credentials remote          # one section
-cloudify credentials --check         # status
+printf %s "$VALUE" | sudo sv add CLOUDIFY/credentials/CLOUDIFY_REMOTE_PWD --value-stdin
 ```
 
-Env vars override the file. Skip loading in automation: `export CLOUDIFY_SKIPCREDENTIALS=true`.
+Every run checks its needs before any change. With a terminal, a missing vault read waits (default 600 s) for the `sudo sv grant` it names and a pasted `SV_TOKEN=...` line. `--no-input` (or `CLOUDIFY_NO_INPUT=1`) refuses instead of waiting. `cloudify --needed-secrets <command args>` is the no-contact dry run; `cloudify deployment secret set <id> <NAME>` stores a host-generated secret for replay.
 
 ## Package config (per-package vars)
 
@@ -85,8 +85,9 @@ WEBUI_ADMIN_EMAIL: "admin@example.com"
 |----------|---------|---------|
 | `CLOUDIFY_TMP` | `/tmp/cloudify` | logs, exit codes, backups |
 | `CLOUDIFY_DIR` | `~/cloudify` | repo path (`pkg/`, `inventory/`) |
-| `CLOUDIFY_CREDENTIALS_DIR` | `~/.config/cloudify` | XDG config dir |
-| `CLOUDIFY_SKIPCREDENTIALS` | `false` | skip cred loading |
+| `CLOUDIFY_CREDENTIALS_DIR` | `~/.config/cloudify` | config root override |
+| `CLOUDIFY_NO_INPUT` | `false` | refuse on missing secrets instead of waiting |
+| `CLOUDIFY_GRANT_WAIT` | `600` | seconds a terminal run waits for a grant |
 | `CLOUDIFY_FORCE_UPDATE` | `false` | force git pull on remote hosts |
 | `CLOUDIFY_UPDATE_DELAY` | `30` | minutes before auto-updating remote repo |
 | `CLOUDIFY_LOG_LEVEL` | `INFO` | `SILENT`…`DEBUG` |

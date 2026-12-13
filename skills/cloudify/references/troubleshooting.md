@@ -27,16 +27,15 @@ cloudify --on host exec 'cd ~/cloudify && git pull'
 - Verify-only: `cloudify verify <pkg>`
 - `verify.sh` runs in a clean subshell — reading recipe locals fails. Read env vars / config files only.
 
-## Credentials not forwarded
+## Values not forwarded
 
-```bash
-cloudify credentials --check
-```
-
+- Only allow-listed vars reach a host (`CLOUDIFY_*` framework names, package vars). Others are inert.
 - Package vars: `~/.config/cloudify/pkgs/<pkg>.yaml` (forwarded only with `--on`).
-- Always-forward vars: `~/.config/cloudify/remote-vars.yaml`.
-- Env vars override all config files.
-- Automation: `export CLOUDIFY_SKIPCREDENTIALS=true`.
+- Always-forward vars: `~/.config/cloudify/remote-vars.yaml`. Env vars override all config files.
+
+## Run refused for a missing secret
+
+The needs check ran before any change. With a terminal, run the `sudo sv grant` lines it prints and paste each `SV_TOKEN=...` line into the waiting prompt. Headless: export the value, or store it in the vault (`CLOUDIFY/credentials/<NAME>` for working secrets, the deployment's path for inputs) and re-run.
 
 ## Full debug
 
@@ -47,7 +46,7 @@ CLOUDIFY_LOG_LEVEL=DEBUG cloudify ...
 
 ## sudo prompts hang
 
-Shadow `sudo` reads the password from `CLOUDIFY_REMOTE_PWD`. Set it: `cloudify credentials remote`.
+Shadow `sudo` reads the password from `CLOUDIFY_REMOTE_PWD` (environment, or the vault at `CLOUDIFY/credentials/CLOUDIFY_REMOTE_PWD`).
 
 ## Host key warnings
 

@@ -1,5 +1,11 @@
 # Cloudify — Session History
 
+## 2026-12-14 - Read side merged; tool repo stops shipping recipes
+
+- Merged the read side into `master` at `23ed8a7` (PR #19). On Cloudai the installed launcher printed `cloudify 1.0.0` and listed all 97 register entries (93 recipes and 4 fixtures) from `~/.local/share/cloudify/pkg` with both directory overrides unset and no `~/cloudify` (XDG package register, ADR-048).
+- Selected Bats set green at tool `28420ed` against register `9f02767`: 554 checks in `results/selected.mxMYlyO8/report.tap`, the 71-check rerun that cleared its 15 failures, and the register integration case. Fragile gate 156/156 with eight byte-identical payload goldens.
+- Removed the tool repo's `pkg/` tree. Tests, lint and the e2e push read the register checkout; the one-SSH runner stages it as before.
+
 ## 2026-12-13 - XDG package register read side
 
 - Implemented register lookup and authenticated clone guidance, with single-session test staging and register-backed fixtures (XDG package register, ADR-048).

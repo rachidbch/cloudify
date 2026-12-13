@@ -108,8 +108,8 @@ setup() {
     # without it. Caller environment is the strongest source, which is fine here.
     # (The stable value comes from token.env sourced in setup().)
     mkdir -p "$XDG_STATE_HOME" "$CLOUDIFY_TMP"
-    # Point recipe discovery at the real package tree without a HOME register.
-    export CLOUDIFY_PKGS_REGISTRY_DIR="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)/pkg"
+    # Recipe discovery uses the real XDG register checkout; unset any override.
+    unset CLOUDIFY_PKGS_REGISTRY_DIR
     # Targets are given fully qualified on every call: the manifest records the
     # RESOLVED target, so a bare name on the next run would look like a rebinding.
     _app() { cloudify app run "$APP/$FLAVOR" --name "$NAME" \

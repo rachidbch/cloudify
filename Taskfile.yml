@@ -9,6 +9,9 @@ vars:
   REPO_DIR: /root/cloudify
   LOCAL_DIR:
     sh: pwd
+  # The package register checkout whose recipes are linted (XDG default).
+  REGISTER:
+    sh: echo "${CLOUDIFY_PKGS_REGISTRY_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/cloudify/pkg}"
 
 env:
   CLOUDIFY_REMOTE_USER: root
@@ -29,7 +32,6 @@ tasks:
       - bash {{.LOCAL_DIR}}/tests/preflight-container.sh {{.CONTAINER}}
       - ivps push {{.CONTAINER}} {{.LOCAL_DIR}}/lib {{.REPO_DIR}}/ -- --delete
       - ivps push {{.CONTAINER}} {{.LOCAL_DIR}}/tests {{.REPO_DIR}}/ -- --delete
-      - ivps push {{.CONTAINER}} {{.LOCAL_DIR}}/pkg {{.REPO_DIR}}/ -- --delete
       - ivps push {{.CONTAINER}} {{.LOCAL_DIR}}/schemas {{.REPO_DIR}}/ -- --delete
       - ivps push {{.CONTAINER}} {{.LOCAL_DIR}}/runbooks {{.REPO_DIR}}/ -- --delete
       - ivps push {{.CONTAINER}} {{.LOCAL_DIR}}/cloudify {{.REPO_DIR}}/
@@ -127,7 +129,8 @@ tasks:
               ;;
           esac
         fi
-      - shellcheck -x lib/*.sh lib/shadows/*.sh cloudify pkg/*/init.sh pkg/*/install.sh pkg/*/configure.sh pkg/*/uninstall.sh pkg/*/verify.sh tests/*.sh
+      - shellcheck -x lib/*.sh lib/shadows/*.sh cloudify tests/*.sh
+      - shellcheck -x "{{.REGISTER}}"/*/init.sh "{{.REGISTER}}"/*/install.sh "{{.REGISTER}}"/*/configure.sh "{{.REGISTER}}"/*/uninstall.sh "{{.REGISTER}}"/*/verify.sh
 
   itest-base:
     desc: Create clean test snapshot (Ubuntu + bats + rsync + envsubst, no codebase)

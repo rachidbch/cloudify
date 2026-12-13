@@ -1,1 +1,0 @@
-K3S_TOKEN: {required: true, secret: true, why: "set the token agents use to join the cluster", needed_for: [install, configure]}

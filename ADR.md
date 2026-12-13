@@ -743,7 +743,7 @@ Tool files are relative to the resolved CLI script.
 Package metadata supplies the same declaration and dispatch contracts and ivps continues to own deployment records.
 
 **Consequences:** Stage the register on controllers and targets before upgrading the tool.
-Keep the tool's bundled recipes until the read-side rollout is verified.
+The read side was verified on Cloudai before the tool repo stopped shipping recipes.
 The test runner archives the committed register alongside the tool in its existing SSH session.
 Cloudai uses its existing GitHub access for the private register.
 The release is `1.0.0` because existing hosts need a register checkout before upgrading.

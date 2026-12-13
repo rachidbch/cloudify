@@ -12,7 +12,7 @@ RUN_HOME=""
 # Run the real router with a harmless verb (no dispatch, no ssh), following
 # the vars-cli.bats run_router pattern.
 _run_router() {
-    HOME="$RUN_HOME" CLOUDIFY_PKGS_REGISTRY_DIR="${CLOUDIFY_TEST_PKGS_DIR:-$REPO/pkg}" CLOUDIFY_SKIPCREDENTIALS=true \
+    HOME="$RUN_HOME" CLOUDIFY_PKGS_REGISTRY_DIR="${CLOUDIFY_TEST_PKGS_DIR:?stage the register via tests/remote-bats.sh}" CLOUDIFY_SKIPCREDENTIALS=true \
     CLOUDIFY_DISABLE_COLORS=true DEBUG=false bash "$REPO/cloudify" vars declared affine
 }
 

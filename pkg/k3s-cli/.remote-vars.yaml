@@ -1,2 +1,0 @@
-K3S_SERVER: {required: true}
-K3S_CONTEXT: {required: true}

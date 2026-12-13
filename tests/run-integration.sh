@@ -109,7 +109,7 @@ for test_file in "${TEST_FILES[@]}"; do
     export PATH="$PROJECT_DIR:$PATH"
 
     # 5. Set env vars for cloudify remote execution
-    export CLOUDIFY_PKGS_REGISTRY_DIR="$PROJECT_DIR"
+    export CLOUDIFY_PKGS_REGISTRY_DIR="${CLOUDIFY_PKGS_REGISTRY_DIR:?the package register checkout}"
     # The harness dev-pushes: task sync rsync-mirrors the tree into the
     # container (no .git, no commit identity), so the executed-code check
     # would degrade every dispatch as unattestable. Declare the dev push -

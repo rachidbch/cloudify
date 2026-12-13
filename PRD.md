@@ -737,7 +737,7 @@ Configuration uses its existing XDG config root and deployment records live in t
 Package operations require a register checkout and report the authenticated clone command when the directory is missing.
 Git authenticates as the account doing the clone.
 Existing installations receive a register checkout before the read-side change reaches the tool branch their bootstrap fetches.
-The tool retains its bundled recipe tree until deployed consumers have passed the register check.
+The tool repo ships no recipes; the register is their only home.
 
 ## Secret supply, capture and replay (ADR-047)
 

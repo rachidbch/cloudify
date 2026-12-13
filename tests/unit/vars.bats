@@ -318,7 +318,7 @@ EOF
 
 @test "shipped packages: every .remote-vars.yaml in pkg/ is a valid declaration" {
     rubric "a broken shipped declaration is caught here, before a host reads it"
-    local real="${CLOUDIFY_TEST_PKGS_DIR:-$CLOUDIFY_SCRIPT_DIR/pkg}" f pkg n=0
+    local real="${CLOUDIFY_TEST_PKGS_DIR:?stage the register via tests/remote-bats.sh}" f pkg n=0
     for f in "$real"/*/.remote-vars.yaml; do
         [[ -f "$f" ]] || continue
         pkg=$(basename "$(dirname "$f")")
@@ -649,7 +649,7 @@ EOF
 
 @test "secret-declarations: every audited shipped secret has an explicit marker" {
     rubric "suffix fallback does not replace declaration ownership"
-    local CLOUDIFY_PKGS_REGISTRY_DIR="${CLOUDIFY_TEST_PKGS_DIR:-$CLOUDIFY_SCRIPT_DIR/pkg}" entry pkg name markers
+    local CLOUDIFY_PKGS_REGISTRY_DIR="${CLOUDIFY_TEST_PKGS_DIR:?stage the register via tests/remote-bats.sh}" entry pkg name markers
     for entry in \
         affine:AFFINE_LINEAR_API_KEY \
         k3s-server:K3S_TOKEN k3s-agent:K3S_TOKEN fixture-split:K3S_TOKEN \

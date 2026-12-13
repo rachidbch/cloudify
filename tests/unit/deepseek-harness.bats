@@ -93,7 +93,7 @@ EOF
 }
 
 @test "install: generates reverse-proxy.json + stable ExecStart on first install" {
-    run source "$CLOUDIFY_SCRIPT_DIR/pkg/deepseek-harness/install.sh"
+    run source "${CLOUDIFY_TEST_PKGS_DIR:?stage the register via tests/remote-bats.sh}/deepseek-harness/install.sh"
     [ "$status" -eq 0 ]
     [ -f "$DSH_HOME/reverse-proxy.json" ]
     run jq -r '.accessToken' "$DSH_HOME/reverse-proxy.json"
@@ -106,7 +106,7 @@ EOF
 @test "install: preserves existing token on FORCE re-install" {
     write_state
     export CLOUDIFY_FORCE=true
-    run source "$CLOUDIFY_SCRIPT_DIR/pkg/deepseek-harness/install.sh"
+    run source "${CLOUDIFY_TEST_PKGS_DIR:?stage the register via tests/remote-bats.sh}/deepseek-harness/install.sh"
     [ "$status" -eq 0 ]
     run jq -r '.accessToken' "$DSH_HOME/reverse-proxy.json"
     [ "$output" = "1111111111111111111111111111111111111111111111111111111111111111" ]
@@ -118,7 +118,7 @@ EOF
 [Unit]
 Description=test
 EOF
-    run source "$CLOUDIFY_SCRIPT_DIR/pkg/deepseek-harness/install.sh"
+    run source "${CLOUDIFY_TEST_PKGS_DIR:?stage the register via tests/remote-bats.sh}/deepseek-harness/install.sh"
     [ "$status" -eq 0 ]
     [[ "$output" == *"Skipping"* ]]
     run jq -r '.accessToken' "$DSH_HOME/reverse-proxy.json"
@@ -128,14 +128,14 @@ EOF
 @test "install: CLEAR_DATA wipes state even when it existed" {
     write_state
     export CLOUDIFY_CLEAR_DATA=true
-    run source "$CLOUDIFY_SCRIPT_DIR/pkg/deepseek-harness/install.sh"
+    run source "${CLOUDIFY_TEST_PKGS_DIR:?stage the register via tests/remote-bats.sh}/deepseek-harness/install.sh"
     [ "$status" -eq 0 ]
     [ ! -f "$DSH_HOME/reverse-proxy.json" ]
 }
 
 @test "configure: dies clearly when dsh is not installed" {
     mv "$STUB_DIR/dsh" "$STUB_DIR/.dsh.off"
-    run source "$CLOUDIFY_SCRIPT_DIR/pkg/deepseek-harness/configure.sh"
+    run source "${CLOUDIFY_TEST_PKGS_DIR:?stage the register via tests/remote-bats.sh}/deepseek-harness/configure.sh"
     [ "$status" -ne 0 ]
     [[ "$output" == *"nothing to update"* ]]
     mv "$STUB_DIR/.dsh.off" "$STUB_DIR/dsh"
@@ -143,7 +143,7 @@ EOF
 
 @test "configure: update bumps npm, preserves token, restarts service" {
     write_state
-    run source "$CLOUDIFY_SCRIPT_DIR/pkg/deepseek-harness/configure.sh"
+    run source "${CLOUDIFY_TEST_PKGS_DIR:?stage the register via tests/remote-bats.sh}/deepseek-harness/configure.sh"
     [ "$status" -eq 0 ]
     local update_output="$output"
     # npm update ran
@@ -160,7 +160,7 @@ EOF
 
 @test "verify: green with valid state + both plugin tags served" {
     write_state
-    source "$CLOUDIFY_SCRIPT_DIR/pkg/deepseek-harness/verify.sh"
+    source "${CLOUDIFY_TEST_PKGS_DIR:?stage the register via tests/remote-bats.sh}/deepseek-harness/verify.sh"
     run pkg_verify
     [ "$status" -eq 0 ]
 }
@@ -168,7 +168,7 @@ EOF
 @test "verify: red when plugin composition is missing (version drift)" {
     write_state
     export CURL_INDEX=notags
-    source "$CLOUDIFY_SCRIPT_DIR/pkg/deepseek-harness/verify.sh"
+    source "${CLOUDIFY_TEST_PKGS_DIR:?stage the register via tests/remote-bats.sh}/deepseek-harness/verify.sh"
     run pkg_verify
     [ "$status" -ne 0 ]
 }

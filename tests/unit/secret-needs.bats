@@ -442,7 +442,7 @@ YAML
 
 @test "working: the shipped cloning packages declare their tokens" {
     rubric "affine, play and pi-pocket clone private GitHub repos, dotfiles a private GitLab one"
-    local p real="${CLOUDIFY_TEST_PKGS_DIR:-$CLOUDIFY_SCRIPT_DIR/pkg}"
+    local p real="${CLOUDIFY_TEST_PKGS_DIR:?stage the register via tests/remote-bats.sh}"
     for p in affine play pi-pocket; do
         CLOUDIFY_PKGS_REGISTRY_DIR="$real" run _cloudify_needs_working install remote "$real/$p/secret-needs.yaml"
         [ "$status" -eq 0 ]
@@ -456,7 +456,7 @@ YAML
 
 @test "working: rclone declares its access keys and restic its repository password, for install only" {
     rubric "backup keys are declared by their packages (ADR-047) and read through the vault"
-    local real="${CLOUDIFY_TEST_PKGS_DIR:-$CLOUDIFY_SCRIPT_DIR/pkg}"
+    local real="${CLOUDIFY_TEST_PKGS_DIR:?stage the register via tests/remote-bats.sh}"
     run _cloudify_needs_working install remote "$real/rclone/secret-needs.yaml"
     [ "$status" -eq 0 ]
     [[ "$output" == *CLOUDIFY_RCLONE_REMOTE_ACCESSKEYID$'\x1f'* ]]

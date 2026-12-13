@@ -43,9 +43,14 @@ tests_code_prepare() {
             # Pin the freshness marker first: the payload's update step must
             # not run its gist (pull/clone) over the tree about to be pushed.
             tests_code_ssh "$host" 'touch /root/cloudify/.#last_update' || return 1
-            tar czf - lib pkg schemas runbooks cloudify Taskfile.yml \
+            tar czf - lib schemas runbooks cloudify Taskfile.yml \
                 | tests_code_ssh "$host" 'tar xzf - -C /root/cloudify' \
                 || { echo "tests_code_prepare: cannot push the tree to $host" >&2; return 1; }
+            # The register is the host's own XDG checkout, as in production.
+            local register="${CLOUDIFY_PKGS_REGISTRY_DIR:?the package register checkout}"
+            tar czf - -C "$(dirname "$register")" "$(basename "$register")" \
+                | tests_code_ssh "$host" 'mkdir -p /root/.local/share/cloudify && tar xzf - -C /root/.local/share/cloudify' \
+                || { echo "tests_code_prepare: cannot push the register to $host" >&2; return 1; }
             # The symlink the bootstrap gist normally maintains.
             tests_code_ssh "$host" 'ln -sf /root/cloudify/cloudify /usr/local/bin/cloudify' || return 1
             tests_code_ssh "$host" \

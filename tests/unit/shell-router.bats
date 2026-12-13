@@ -40,7 +40,7 @@ unset CLOUDIFY_CONTEXT_FILE _CLOUDIFY_TMP_OWNER CLOUDIFY_TMP CLOUDIFY_CONTEXT_DI
 # payload-side worker must take its named skip, never record beside the
 # controller's. A clean remote PATH, not the controller's stubbed one.
 export PATH="/usr/local/bin:/usr/bin:/bin:$HOME/.local/bin"
-export CLOUDIFY_PKGS_REGISTRY_DIR="${CLOUDIFY_TEST_PKGS_DIR:-$PWD/pkg}"
+export CLOUDIFY_PKGS_REGISTRY_DIR="${CLOUDIFY_TEST_PKGS_DIR:?stage the register via tests/remote-bats.sh}"
 bash -s
 STUB
     chmod +x "$STUB_DIR/ssh"
@@ -250,7 +250,7 @@ _router_env() {
         export CLOUDIFY_IS_LOCAL=true CLOUDIFY_TMP=/tmp/cf-target-test-tmp
         # The streamed tree IS the checkout for both legs: the controller's
         # reconcile resolves parent packages against its pkg/.
-        export CLOUDIFY_PKGS_REGISTRY_DIR="${CLOUDIFY_TEST_PKGS_DIR:-$PWD/pkg}"
+        export CLOUDIFY_PKGS_REGISTRY_DIR="${CLOUDIFY_TEST_PKGS_DIR:?stage the register via tests/remote-bats.sh}"
         export DEBUG=false CLOUDIFY_HOSTPWD=test CLOUDIFY_REMOTE_PWD=test CLOUDIFY_REMOTE_USER=root
         export CLOUDIFY_NO_DEFAULTS=true
         # Isolated home: the worker's manifests and events land inside STUB_DIR,

@@ -20,7 +20,7 @@ Files hold defaults; the environment supplies values; inventory records applied 
 - [x] Prepare the read-side change and review it against the private package register.
 - [x] Use Cloudai's existing GitHub access for its two checkouts and release the tool as `1.0.0`.
 - [x] Verify Cloudai's register under the account that runs Cloudify before merging the tool. The register is at `34d16a4`, and the read-side branch listed packages from it.
-- [ ] After the read side is deployed and verified, remove the duplicate tool-repo recipes.
+- [x] After the read side is deployed and verified, remove the duplicate tool-repo recipes. Cloudai ran `1.0.0` from `master` at `23ed8a7` with 100 register entries first.
 
 The read-side change keeps the variable ladder, declaration shapes, dispatch context ownership, payload bytes, and payload transport as specified in `docs/FRAGILE.md`.
 Only the directory from which recipe metadata is read changes in the fragile modules.

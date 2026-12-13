@@ -74,6 +74,6 @@ new_pkg() { # new_pkg <name>
 
 @test "lint: the shipped tree is clean" {
     rubric "every shipped package and runbook passes its own linter"
-    CLOUDIFY_PKGS_REGISTRY_DIR="${CLOUDIFY_TEST_PKGS_DIR:-$CLOUDIFY_SCRIPT_DIR/pkg}" run cloudify_lint_all
+    CLOUDIFY_PKGS_REGISTRY_DIR="${CLOUDIFY_TEST_PKGS_DIR:?stage the register via tests/remote-bats.sh}" run cloudify_lint_all
     [ "$status" -eq 0 ]
 }

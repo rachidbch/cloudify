@@ -33,8 +33,9 @@ Everything else: plain TDD, no gate.
 
 Bash-based host provisioning and package management for Ubuntu/Debian. Two components:
 
-1. **GitHub repo** (`github.com/rachidbch/cloudify`) — CLI router (`cloudify`) + `lib/` modules + `pkg/` recipes + `tests/`
-2. **Bootstrap gist** — remote hosts curl this to clone/pull the repo and symlink the CLI
+1. **GitHub repo** (`github.com/rachidbch/cloudify`) — CLI router (`cloudify`) + `lib/` modules + `tests/`
+2. **Package register** (`github.com/rachidbch/cloudify-pkgs`, private) — the `pkg/` recipes, cloned at the XDG data path
+3. **Bootstrap gist** — remote hosts curl this to clone/pull the repo and symlink the CLI
 
 **Remote hosts run code from GitHub, not local checkout.** Push before integration tests.
 

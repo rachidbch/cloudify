@@ -1,5 +1,10 @@
 # Cloudify — Session History
 
+## 2026-12-13 — S3 adopted into master; skills deployed to every coding agent
+
+- `master` fast-forwarded `af935c5..<branch HEAD>` (the whole S3 slice + the linter + the skill updates) and pushed, on Rachid's explicit go (2026-12-13): remote hosts pull S3 from their next dispatch. The `cloudify` skill (and its dev/pkg-dev siblings) updated to match S3 in the same range.
+- pf-profiles: the three cloudify skills re-targeted `[shared, claude]` -> `[shared, claude, codex, opencode]` (gemini not installed here), so `pf install` lands them on every coding agent on the machine; the installed copies refresh after `pf check` + `pf install --only`, and new sessions pick them up.
+
 ## 2026-12-13 — The `cloudify` skill catches up with S3
 
 - The user-facing skill still documented the retired `cloudify credentials` command and credentials file, `@<backend>:<locator>` references, `CLOUDIFY_SKIPCREDENTIALS`, and the old vault model. Rewritten across SKILL.md and the usage/troubleshooting references: environment-then-vault supply, the needs check and its grant-wait (`SV_TOKEN` paste, `--no-input`), working secrets (`secret-needs.yaml`, `CLOUDIFY/credentials/`), input capture/replay, `deployment secret set`, `--needed-secrets`, `cloudify lint`, the `~/.config/cloudify/config` settings file, `@base64:` as the only stored encoding, and `****`-only records. The skill deploys via pf after this branch merges (`pf install --only cloudify` per machine).

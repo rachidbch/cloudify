@@ -1,4 +1,5 @@
 ---
+version: 1.0.0
 name: cloudify
 description: "Provision software on Ubuntu/Debian hosts with the `cloudify` CLI. Use when installing, uninstalling or verifying packages on a host or fleet, managing the inventory, or using vars/deployments. For authoring recipes see cloudify-pkg-dev, for changing cloudify itself see cloudify-dev."
 ---

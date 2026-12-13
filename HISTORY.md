@@ -1,5 +1,9 @@
 # Cloudify — Session History
 
+## 2026-12-13 — Skills carry a tracked version stamp (~/AGENTS.md skill rule)
+
+- ~/AGENTS.md requires every skill update to bump its `version:` frontmatter in the same change; the three cloudify skills never had one, so the S3-era updates landed unstamped. All three now carry `version: 1.0.0` (first tracked stamp, the current S3-era text); future skill changes bump it in the same commit.
+
 ## 2026-12-13 — S3 adopted into master; skills deployed to every coding agent
 
 - `master` fast-forwarded `af935c5..<branch HEAD>` (the whole S3 slice + the linter + the skill updates) and pushed, on Rachid's explicit go (2026-12-13): remote hosts pull S3 from their next dispatch. The `cloudify` skill (and its dev/pkg-dev siblings) updated to match S3 in the same range.

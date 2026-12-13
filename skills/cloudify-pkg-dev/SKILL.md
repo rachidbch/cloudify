@@ -1,4 +1,5 @@
 ---
+version: 1.0.0
 name: cloudify-pkg-dev
 description: Use when writing, upgrading or modifying cloudify packages. For using cloudify see cloudify; for the cloudify tool see cloudify-dev.
 ---

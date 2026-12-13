@@ -1,4 +1,5 @@
 ---
+version: 1.0.0
 name: cloudify-dev
 description: Use when developing, upgrading or debugging the cloudify tool itself. For using cloudify see cloudify; for packages see cloudify-pkg-dev.
 ---

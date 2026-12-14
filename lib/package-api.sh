@@ -213,6 +213,9 @@ function pkg_install_release() {
     local repoId="$2"
 
     # Check required tools
+    # jq reads the release listing; a fresh host may not have it yet (host
+    # setup installs yq through here before anything else; ADR-049).
+    command -v jq &>/dev/null || pkg_apt_install jq
     command -v jq &>/dev/null || die "pkg_install_release requires 'jq' to be installed"
     command -v curl &>/dev/null || die "pkg_install_release requires 'curl' to be installed"
 

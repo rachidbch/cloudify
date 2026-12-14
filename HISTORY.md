@@ -1,5 +1,12 @@
 # Cloudify — Session History
 
+## 2026-12-14 - Fresh-host install fixes (F1): gist, live proof, 1.0.1
+
+- Published the bootstrap gist fix with Rachid's go (revision `658a0ed`, rollback `793c9a7`). Debug lines now follow `DEBUG`; the CLI is always a symlink (`ln -sfn`), never copied; root links directly, an empty password uses `sudo -n`, a supplied one goes on stdin (Fresh-host setup, ADR-049).
+- Live E2E on a throwaway `f1-fresh` (Ubuntu 24.04, root, empty password, no jq/yq/git, register `9f02767`) fixed every reported bug and found a fifth. `cloudify init` writes `.initialized` into the host checkout, so a fresh host's first dispatch emitted a clean then a dirty `checkout v1:` line and was failed as divergent. Fix `54a6e4c`: the cookie is git-ignored. The runner now streams `.gitignore` so `tests/unit/init-cookie.bats` can read it.
+- Re-run with the cookie removed: exit 0, three identical clean checkout lines, docker 29.10.2 active, `/usr/local/bin/cloudify` a symlink, deployment `installed`. The test records (`docker-2`, `docker-3`) and the container are deleted; the tailnet device may linger until key expiry.
+- Final PICK set 586/592 (`results/selected.KbrCpYr6/report.tap`); the 6 failures are `remote-bats.bats` (#23, pre-existing). Lint clean. VERSION 1.0.1.
+
 ## 2026-12-14 - Fresh-host install fixes (F1), steps 1-3
 
 - An empty sudo password now means passwordless sudo on the target: the sudo wrapper, the release installer and the hosts-file helper run `sudo -n` with argv and stdin intact, and say which variable to set when sudo still asks for a password (`c8fac06`, Fresh-host setup, ADR-049). A supplied password keeps its stdin-only path.

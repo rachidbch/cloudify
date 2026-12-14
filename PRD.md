@@ -739,6 +739,16 @@ Git authenticates as the account doing the clone.
 Existing installations receive a register checkout before the read-side change reaches the tool branch their bootstrap fetches.
 The tool repo ships no recipes; the register is their only home.
 
+## Fresh-host setup (ADR-049)
+
+A fresh target needs SSH, curl, a register checkout and, unless it is reached as root, git (the payload installs git with plain `apt-get`). Host setup installs everything else Cloudify itself uses.
+An empty sudo password means passwordless sudo on the target, as on the controller: root, or a `NOPASSWD` account.
+Privileged calls then run `sudo -n` with their arguments and standard input untouched, and fail at once with a message naming the user, the host and the variable to set when sudo still asks for a password.
+A non-empty password travels on sudo's standard input only, never in arguments.
+The GitHub release installer installs jq when it is missing.
+Host setup (`cloudify init`) runs before every dispatch; when it fails, the dispatch stops with its exit code and the requested command never runs.
+The bootstrap keeps the CLI in the system bin directory as a symbolic link to the checkout, never a copy, because the CLI finds its modules next to its resolved path.
+
 ## Secret supply, capture and replay (ADR-047)
 
 Cloudify reads secrets the way ivps does (ivps "secret access by grant", "secrets are read per needed key" and "optional needs" decisions), and adds one thing ivps never needs: it stores the secrets a user types at deployment time, so the deployment can be replayed.

@@ -273,6 +273,25 @@ Under all three: a `_direct` verify compares against its records (never defaults
 - [ ] Run the fresh-controller acceptance scenario with no local manifests/events/runs/default deployment files or secret-manager dependency; rebuild and continue verify/reconfigure/replay from copied inventory and current environment.
 - [ ] Close the tool gates; leave Host origin and continuity (ADR-028) helpers untouched.
 
+### Fresh-host install fixes (F1) - CURRENT
+
+A live `CLOUDIFY_REMOTE_USER=root CLOUDIFY_REMOTE_PWD="" cloudify --no-input --no-defaults --on obsidian install docker` on a fresh Ubuntu 24.04 container failed (controller log `/tmp/cloudify/logs/20261214-104520.log`, tool `1509e3e`, register `9f02767`).
+Design: Fresh-host setup (ADR-049) in `PRD.md`. Branch `fix/fresh-host-install`. Order is fixed: the jq fix installs through the sudo wrapper, so it needs the empty-password fix first.
+
+- [ ] Empty sudo password means passwordless sudo on the target. When the password is empty, the sudo wrapper, the release installer (`pkg_install_release`) and the hosts-file helper (`cloudify_add_in_hosts`) run `command sudo -n` with their arguments and standard input unchanged, and print the "Password not set for user X on host Y" explanation when sudo still asks for one. A non-empty password keeps its current path, byte for byte.
+  Red tests first: piped stdin, `sudo -u`, no recursion from the apt-get wrapper, non-empty password still `-kS` on stdin, the failure message, and the release installer and hosts helper with an empty password.
+  Fragile, shadows: every shadow reaches the real binary via `command`; a password travels on stdin only. Both hold. No contract or pinning-test change; `task gate` with all 8 goldens byte-identical.
+  Out of scope: `sudo -u` on the password path ([#22](https://github.com/rachidbch/cloudify/issues/22)).
+- [ ] The release installer installs jq when missing (`pkg_apt_install jq` replaces the die). Pinning test `package-api.bats` "pkg_install_release fails gracefully when jq missing" becomes "installs jq when missing" (approved 2026-12-14). `yq-dependency.bats` stays unchanged. No register change.
+- [ ] A failed host setup stops the payload: `cloudify init </dev/null || exit $?` in the payload template. The bootstrap lines are not gated (ADR-049).
+  Fragile, payload bytes: each of the 8 goldens must differ by exactly that one line. Show the diff, then re-capture only after Rachid's go. Prove `$?` survives envsubst.
+  Unit test: a failing init stops before the trailing `cloudify` command runs.
+  Same step: the yq hint in `lib/vars.sh` says `cloudify install yq`, and the two stale `cloudify add | a` lines leave the router usage.
+- [ ] Bootstrap gist, published only after Rachid's go: debug lines test `[[ "${DEBUG:-false}" == true ]]`; the `install -m 755` copy branches and the redundant `rm` lines go (`ln -sfn` replaces a file); the link is created directly as root, with `sudo -n` when the password is empty, and with `sudo -Sk -p ''` on stdin otherwise. The debug fix and the link-only fix ship together.
+- [ ] Gates: `task lint`, the test selector's PICK set, `task gate` with the golden diff proof.
+  Live E2E on a throwaway Ubuntu 24.04 container reached as root with an empty password, no jq, yq or git, and the register staged: `install docker` exits 0, `docker --version` works, deployment status is clean. Then delete the container.
+- [ ] VERSION 1.0.0 -> 1.0.1 (fixes); HISTORY; PR, merged after Rachid's go so `obsidian` pulls the fixed `master`.
+
 ### Failure vocabulary and release (S9)
 
 - [ ] Retire runtime `degraded` from worker, runbook completion, derivation, schemas, rendering, fixtures, and pins; retain historical ADR/event evidence unchanged.
@@ -302,6 +321,8 @@ Existing unsafe historical snapshots remain private and unchanged.
 - The planning SPEC review passed with no must-fix findings before runtime tests began.
 - Rachid approved Plan (G1), Schema (G2), and Fragile contracts (G3), then explicitly required a feature branch before implementation; `feat/state-convergence` was created with no implementation edits on master.
 - Live-state approval (G4): pending; no production mutation authorized.
+- Fresh-host install fixes (F1), 2026-12-14: Rachid approved the plan corrections. The release installer installs jq itself, and its pinning test changes accordingly. The payload does not gate on the bootstrap exit. An empty-password sudo failure keeps Cloudify's own message. `sudo -u` on the password path is split out to #22.
+  Still pending, each asked at its turn: the 8-golden re-capture, publishing the bootstrap gist, and the merge.
 - Baseline and prerequisites (S0): COMPLETE; focused checks 7/7, producer/consumer audit complete, Technical verification PASS, unit 804/0, before/after gate 144/0 each, canary 7/0, full lint exit 0.
   S0 closed before implementation; Rachid then authorized Marker sweep and suffix fallback (S1) under the revised classification decision (ADR-042).
 - Marker sweep and suffix fallback (S1): COMPLETE at code commit `24a008a`; focused checks, Technical verification, lint, unit 821/821, gate 152/152, and canary 7/7 passed.

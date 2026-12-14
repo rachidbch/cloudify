@@ -1,5 +1,14 @@
 # Cloudify — Session History
 
+## 2026-12-14 - Fresh-host install failure verified and planned
+
+- Checked a four-bug report from a live `install docker` on fresh `obsidian` (root, empty remote sudo password) against the code, the controller log `/tmp/cloudify/logs/20261214-104520.log`, the live bootstrap gist and the register. All four bugs are confirmed (Fresh-host setup, ADR-049).
+  - The `sudo -u` flags the report wanted to preserve already break on the password path (`bash: -: invalid option`, reproduced). That defect is filed as #22.
+  - A successful `cloudify init` exits 0 on the `cloudify` test host, so stopping the payload on an init failure is safe.
+  - All 8 payload goldens carry the init line, so they will need a re-capture.
+- Rachid approved the corrections: the release installer installs jq itself (its pinning test changes), the payload does not gate on the bootstrap exit, and an empty-password sudo failure keeps Cloudify's own message. Recorded in ADR-049, the PRD's "Fresh-host setup" section, and PLAN.md's Fresh-host install fixes (F1). No code changed yet.
+- Noted, not acted on: `PLAN.md` is a regular file that has drifted from `plans/state-convergence.md`, and the root `cloudify.sh` is a byte-identical tracked copy of the router.
+
 ## 2026-12-14 - Cloudify skills synced to the XDG package registry
 
 - Updated `skills/cloudify` (entry and usage/authoring/troubleshooting references), `skills/cloudify-dev`, and `skills/cloudify-pkg-dev` for the separated private recipe registry (`rachidbch/cloudify-pkgs`, `$XDG_DATA_HOME/cloudify/pkg`, `CLOUDIFY_PKGS_REGISTRY_DIR`, `CLOUDIFY_DIR` removed, `cloudify packages clone [--ssh]`, one-SSH registry staging, and `task lint` registry coverage; XDG package register, ADR-048).

@@ -1,5 +1,12 @@
 # Cloudify — Session History
 
+## 2026-12-14 - Fresh-host install fixes (F1), steps 1-3
+
+- An empty sudo password now means passwordless sudo on the target: the sudo wrapper, the release installer and the hosts-file helper run `sudo -n` with argv and stdin intact, and say which variable to set when sudo still asks for a password (`c8fac06`, Fresh-host setup, ADR-049). A supplied password keeps its stdin-only path.
+- The release installer installs jq when missing; its pinning test changed with Rachid's go (`1696ba9`).
+- A failed `cloudify init` stops the remote payload with its exit code; the yq hint says `cloudify install yq`; the dead `cloudify add` usage lines are gone (`11f6d15`). All 8 payload goldens changed by exactly that one line, re-captured with Rachid's go; gate 156/156 (`results/gate.UbjOQuyW/report.tap`).
+- The selector's PICK set (run on step 1) passed 578/584 (`results/selected.8x5VMBNR/report.tap`). The 6 failures are `tests/unit/remote-bats.bats`, which fails identically on untouched `master`: the staged register has no `.git` (#23).
+
 ## 2026-12-14 - PLAN.md is a pointer again
 
 - `PLAN.md` had been a regular file since `87b2ef6` (2026-12-08, S3 step 4), so every plan update since then went into the copy and `plans/state-convergence.md` stopped at S3 step 3. The copy was a strict superset (S3 steps 4-9 done, the register cutover gate, F1). Its contents moved back into `plans/state-convergence.md` and `PLAN.md` is a symlink to it again.

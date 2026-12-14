@@ -7,7 +7,7 @@
   - A successful `cloudify init` exits 0 on the `cloudify` test host, so stopping the payload on an init failure is safe.
   - All 8 payload goldens carry the init line, so they will need a re-capture.
 - Rachid approved the corrections: the release installer installs jq itself (its pinning test changes), the payload does not gate on the bootstrap exit, and an empty-password sudo failure keeps Cloudify's own message. Recorded in ADR-049, the PRD's "Fresh-host setup" section, and PLAN.md's Fresh-host install fixes (F1). No code changed yet.
-- Noted, not acted on: `PLAN.md` is a regular file that has drifted from `plans/state-convergence.md`, and the root `cloudify.sh` is a byte-identical tracked copy of the router.
+- Noted, not acted on: `PLAN.md` is a regular file that has drifted from `plans/state-convergence.md`, and the root `cloudify.sh` is a symlink to the router (committed with the 2026-08 baseline, used by nothing).
 
 ## 2026-12-14 - Cloudify skills synced to the XDG package registry
 

@@ -29,7 +29,7 @@ archive="$report_dir/tree.tar"
 trap 'trash-put -- "$archive"' EXIT
 register_commit=$(git -C "$register" rev-parse HEAD)
 git -C "$register" archive --format=tar --prefix=pkg/ "$register_commit" > "$archive"
-tar -C . -rf "$archive" lib tests schemas runbooks cloudify VERSION secret-needs.yaml
+tar -C . -rf "$archive" lib tests schemas runbooks cloudify VERSION secret-needs.yaml .gitignore
 printf 'Staged package register %s at %s\n' "$register_commit" "$register"
 set +e
 # Arguments are deliberately expanded here after shell quoting, not on the target.

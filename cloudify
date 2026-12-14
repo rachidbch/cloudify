@@ -20,8 +20,7 @@ function usage() {
         cloudify packages|pkgs                          list installable packages
         cloudify packages clone [--ssh]                 clone the package register using Git authentication
         cloudify packages|pkgs default                  list default packages
-        cloudify add | a <pkg>                          install package on local machine
-        cloudify add | a  default                       install default packages on local machine
+        cloudify install <pkg>                          install package on this machine
         cloudify --on <host> install <pkg>              install package on remote host
         cloudify --on <node>:<instance> install <pkg>   install on an ivps instance
                            target host grammar: X (discover) | X: (node) | X:Y (instance on X) | :Y (instance on the active node)

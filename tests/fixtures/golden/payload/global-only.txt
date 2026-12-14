@@ -42,6 +42,6 @@
     export CLOUDIFY_LOG_FILE;
     : > "$CLOUDIFY_LOG_FILE";
     ln -sf "$CLOUDIFY_LOG_FILE" /tmp/cloudify/logs/latest.log;
-    cloudify init < /dev/null;
+    cloudify init < /dev/null || exit $?;
     exec > >(tee -a "$CLOUDIFY_LOG_FILE") 2>&1;
     :; cloudify install foo </dev/null

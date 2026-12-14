@@ -14,8 +14,15 @@ function sudo() {
     local pipeargs=""
 
     cloudify_get_password password user host
+    # An empty password means passwordless sudo (Fresh-host setup, ADR-049):
+    # argv and stdin go to `sudo -n` untouched, so sudo flags (-u) and piped
+    # input work and nothing is flattened. The supplied-password path below
+    # is unchanged.
     # shellcheck disable=SC2154
-    [[ -z ${password} ]] && die "Password not set for user $user on host $host."
+    if [[ -z ${password} ]]; then
+        cloudify_sudo_argv "$@"
+        return
+    fi
 
     # Some commands arguments must be dealt with caution
     case "$1" in

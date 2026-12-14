@@ -205,9 +205,7 @@ pkg_apt_install() { apt-get install -y "$@"; }
 
 # Install latest release from Github
 function pkg_install_release() {
-    cloudify_get_password password user host
-    # shellcheck disable=SC2154
-    [[ -z ${password} ]] && die "Password not set for user $user on host $host."
+    cloudify_sudo_check
 
     [[ $# -lt 2 ]] && die "pkg_install_release requires <cmd> <repo>"
 
@@ -270,14 +268,14 @@ function pkg_install_release() {
                 for script in install install.sh setup setup.sh; do
                     if [[ -f /tmp/"$cmd"/"$script" ]]; then
                         PKG_DEBUG "Running archive setup script: $script"
-                        command sudo -kS -p '' prefix=/usr/local bash "/tmp/$cmd/$script" &>/dev/null <<<"$password"
+                        cloudify_sudo_argv prefix=/usr/local bash "/tmp/$cmd/$script" &>/dev/null
                         exit 0
                     fi
                 done
 
                 # Some install archive contain directly the binary
                 [[ -f /tmp/"$cmd"/"$cmd" ]] && PKG_DEBUG "Installing $cmd binary" &&
-                    command sudo -kS -p '' install -Dm 755 /tmp/"$cmd"/"$cmd" /usr/local/bin/ &>/dev/null <<<"$password" &&
+                    cloudify_sudo_argv install -Dm 755 /tmp/"$cmd"/"$cmd" /usr/local/bin/ &>/dev/null &&
                     exit 0
 
                 # The 'install' command doesn't have a recursive option. We use find as a workaround
@@ -289,7 +287,7 @@ function pkg_install_release() {
                     if [[ -d /tmp/"$cmd"/"$release_dir" ]]; then
                         (
                             cd /tmp/"$cmd"/"$release_dir" || exit 1
-                            command sudo -kS -p '' find . -mindepth 1 -type f -exec install -Dm 755 "{}" "/usr/local/$release_dir/{}" \; &>/dev/null <<<"$password"
+                            cloudify_sudo_argv find . -mindepth 1 -type f -exec install -Dm 755 "{}" "/usr/local/$release_dir/{}" \; &>/dev/null
                         )
                     fi
                 done
@@ -303,7 +301,7 @@ function pkg_install_release() {
                 if [[ "$executablesCount" == 1 ]]; then
                     PKG_DEBUG "Installing $executables as /usr/local/bin/$cmd"
                     cp "$executables" "/tmp/$cmd/$cmd"
-                    command sudo -kS -p '' install -Dm 755 "/tmp/$cmd/$cmd" /usr/local/bin/ &>/dev/null <<<"$password" && exit 0
+                    cloudify_sudo_argv install -Dm 755 "/tmp/$cmd/$cmd" /usr/local/bin/ &>/dev/null && exit 0
                 fi
             )
         fi

@@ -372,6 +372,46 @@ function cloudify_get_password() {
     [[ -z "$host_var_name" ]] || printf -v "$host_var_name" '%s' "$(hostname)"
 }
 
+# cloudify_sudo_check - with an empty sudo password (passwordless sudo, root or
+# a NOPASSWD account; Fresh-host setup, ADR-049), die with the variable to set
+# when sudo still asks for one. A quiet `sudo -n true` probe, stdin untouched,
+# so "sudo wants a password" is never mistaken for a command's own failure.
+# Callers that silence their privileged calls run it first, unsilenced.
+function cloudify_sudo_check() {
+    local password user host
+    cloudify_get_password password user host
+    [[ -z "$password" ]] || return 0
+    if ! command -v sudo >/dev/null 2>&1; then
+        [[ $EUID -eq 0 ]] && return 0
+        die "sudo is not installed on host $host, and user $user is not root."
+    fi
+    command sudo -n true </dev/null >/dev/null 2>&1 && return 0
+    local _var=CLOUDIFY_LOCAL_PWD
+    ${CLOUDIFY_IS_LOCAL:-true} || _var=CLOUDIFY_REMOTE_PWD
+    die "Password not set for user $user on host $host, and sudo asks for one. Set $_var and re-run."
+}
+
+# cloudify_sudo_argv <command> [args...] - run one privileged command with its
+# argv intact. A supplied password travels on sudo's stdin only, never in argv
+# (the command then gets no stdin). An empty password runs `sudo -n`, stdin
+# left to the command; a root shell without sudo runs the command itself (env
+# takes sudo-style VAR=value prefixes; a sudo flag needs sudo).
+function cloudify_sudo_argv() {
+    local password user host
+    cloudify_get_password password user host
+    if [[ -n "$password" ]]; then
+        command sudo -kS -p '' "$@" <<<"$password"
+        return
+    fi
+    cloudify_sudo_check
+    if ! command -v sudo >/dev/null 2>&1; then
+        [[ "${1:-}" != -* ]] || die "sudo is not installed on host $host; cannot run sudo $*"
+        command env "$@"
+        return
+    fi
+    command sudo -n "$@"
+}
+
 # Escape special characters for use in sed patterns
 # Handles: / * - ! = : [ ] ( ) & \
 function _cloudify_sed_escape() {
@@ -397,8 +437,7 @@ function cloudify_add_in_hosts() {
     log_info "Updating /etc/hosts"
     $DEBUG && PKG_PAUSE "About to execute: cloudify_add_in_hosts"
 
-    cloudify_get_password password user host
-    [[ -z ${password} ]] && die "Password not set for user $user on host $host."
+    cloudify_sudo_check
 
     # sed special characters have to be escaped
     local escaped_host_lines=()
@@ -415,13 +454,14 @@ function cloudify_add_in_hosts() {
 
     # Reserve cloudify space in /etc/hosts
     PKG_DEBUG_LN "Reserve cloudify space inside /etc/hosts"
-    grep -qFx "# CLOUDIFY HOSTS START" /etc/hosts || command sudo -kS -p '' sed -i -e '$a\\n# CLOUDIFY HOSTS START\n# CLOUDIFY HOSTS END' /etc/hosts <<<"$password"
+    # shellcheck disable=SC2016 # sed's own $a (append) address, not a variable.
+    grep -qFx "# CLOUDIFY HOSTS START" /etc/hosts || cloudify_sudo_argv sed -i -e '$a\\n# CLOUDIFY HOSTS START\n# CLOUDIFY HOSTS END' /etc/hosts
 
     # Insert new hosts lines
     PKG_DEBUG_LN "Inserting host lines"
     for host_line in "${escaped_host_lines[@]}"; do
         PKG_DEBUG "Inserting: $host_line"
-        command sudo -kSp '' sed -i -e "/# CLOUDIFY HOSTS END/i $host_line" /etc/hosts &>/dev/null <<<"$password"
+        cloudify_sudo_argv sed -i -e "/# CLOUDIFY HOSTS END/i $host_line" /etc/hosts &>/dev/null
         PKG_DEBUG "Inserted: $host_line"
     done
 }

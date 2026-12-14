@@ -109,6 +109,13 @@ tasks:
   lint:
     desc: Run shellcheck locally (installs shellcheck if missing)
     cmds:
+      # PLAN.md must stay a symlink to plans/<current>.md (AGENTS.md "Planning"):
+      # an editor writing over it forks the plan silently (happened 2026-12-08).
+      - |
+        case "$(readlink PLAN.md)" in
+          plans/*.md) [ -f PLAN.md ] || { echo "PLAN.md points to a missing plan: $(readlink PLAN.md)"; exit 1; } ;;
+          *) echo "PLAN.md must be a symlink to plans/<current>.md, not a regular file"; exit 1 ;;
+        esac
       - |
         if ! command -v shellcheck >/dev/null 2>&1; then
           echo "shellcheck not found. Installing..."

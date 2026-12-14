@@ -1,5 +1,11 @@
 # Cloudify — Session History
 
+## 2026-12-14 - PLAN.md is a pointer again
+
+- `PLAN.md` had been a regular file since `87b2ef6` (2026-12-08, S3 step 4), so every plan update since then went into the copy and `plans/state-convergence.md` stopped at S3 step 3. The copy was a strict superset (S3 steps 4-9 done, the register cutover gate, F1). Its contents moved back into `plans/state-convergence.md` and `PLAN.md` is a symlink to it again.
+- `task lint` now fails first when `PLAN.md` is not a symlink to an existing `plans/*.md` (checked both ways: passes on the link, fails on a regular file).
+- Removed the root `cloudify.sh`, an unused symlink to the router (Rachid's ruling).
+
 ## 2026-12-14 - Fresh-host install failure verified and planned
 
 - Checked a four-bug report from a live `install docker` on fresh `obsidian` (root, empty remote sudo password) against the code, the controller log `/tmp/cloudify/logs/20261214-104520.log`, the live bootstrap gist and the register. All four bugs are confirmed (Fresh-host setup, ADR-049).

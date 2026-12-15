@@ -59,6 +59,14 @@ Bash-based host provisioning and package management for Ubuntu/Debian. Two compo
 
 Review passes are bounded: a SPEC review gets one review pass, one fixing pass, and one verification pass; a Technical review gets at most three review/fix/verify passes. A verification pass that still finds must-fix findings escalates to Rachid - never another loop. Budgets are per reviewed artifact; when a budget is exhausted, stop and escalate. Reason: each extra loop iteration adds micro-drift that becomes truth in the next iteration, so drift multiplies.
 
+**Review gate (`/oc`, as in ivps).** Code PRs (touching `cloudify`, `lib/`, `tests/`, `Taskfile.yml`) pass the `/oc` reviewer before merge: `.github/workflows/oc-review.yml`, an adversarial, read-only opencode agent on GitHub Actions. Self-review is not review.
+- **When:** after `gh pr create`, and after each push that changes the head, once the selected tests are green (the reviewer never runs tests; it judges their quality by reading). Comment `/oc <injection>` on the PR (`gh pr comment`). The verdict is a bot comment whose first line is `NO BLOCKERS` or `BLOCKERS PRESENT` and whose last line names the model.
+- **Gate:** zero BLOCKERs to merge; SHOULD-FIX and NIT are advisory. **Merge** = Rachid's explicit go AND zero open BLOCKERs. Each `/oc` round is one pass of the Technical review budget above (three, then escalate).
+- **Model:** `REVIEW_MODEL` at the top of the workflow (`zai-coding-plan/glm-5.4`, Rachid's choice); change it there only.
+- **Economy:** watch a running review (`gh run view`, ~5-min polls); cancel (`gh run cancel`) on a stall, a loop, scope drift, or no verdict by ~12 min. Never repost a killed or timed-out review as is: narrow the ask. A run that fails before the model starts (the action's own setup) is re-run once with `gh run rerun`; it cost nothing. If `/oc` cannot run (quota, outage), stop and ask Rachid; never substitute another reviewer.
+- **Injection (the comment body) = five fields, nothing else:** `repo` (one line); `diff` (`git diff origin/master...HEAD`, a pointer only); `goal` (linked issue or 1-2 sentence objective: a contract, never narrative, never amended mid-review); `map` (PR-specific coordinates: changed functions/files, their tests, callers; never contents); `scope` (this round's changed files and the prior findings it addresses; round 1 = the map).
+  Forbidden: file contents or summaries, executable commands, steering ("focus on X", "I think Y is fine"), pre-claimed verification, permission lists, framing as yours. Allowed: pointers, verbatim quotes from the issue or PR body, file:line coordinates. Re-read the injection before posting and strip anything forbidden.
+
 TDD cycle. Tests run on the test host `cloudify` (an Incus container) through one plain ssh session (`tests/remote-bats.sh`), never on localhost.
 
 **Test selection is delegated** (2026-10-18): the agent never picks the tests - under mission pressure that judgment over-tests or negotiates the rules away.
@@ -104,7 +112,7 @@ task lint              # shellcheck on this host
 **Naming:** reference every step, phase and entry by a human-readable name with its id in parentheses, never the bare id.
 
 **Issues:** filed on GitHub (`github.com/rachidbch/cloudify`), not as local markdown.
-**PRs:** `git push -u origin <branch>` then `gh pr create`.
+**PRs:** `git push -u origin <branch>` then `gh pr create`; code PRs then pass the `/oc` review gate (SDLC) before Rachid's merge go.
 
 **Turn closure:** each turn ends with ALL docs updated (README.md, HISTORY.md, pkg READMEs, AGENTS.md) + `git status --short` clean. Missing a HISTORY entry is a bug.
 **Capture:** `HISTORY.md` is the only dated capture file. The old session journal (`LOGS.md`) is retired and archived under `docs/archive/`; its facts belong in HISTORY entries, the TAP receipts under `results/`, and the dispatch transcripts. Do not create a new journal file.

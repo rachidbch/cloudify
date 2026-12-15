@@ -1,5 +1,17 @@
 # Cloudify — Session History
 
+## 2026-12-15 - PR #24: first `/oc` review and its fixes
+
+- First `/oc` review (GLM-5.4, run `49538959734`; attempt 1 died in the action's own release lookup before the model ran, attempt 2 answered): NO BLOCKERS, 2 SHOULD-FIX, 6 NITs.
+- Fixed in `047855b`, each new check red on the old code and green on the new:
+  - the sudo helpers look for the sudo binary with `type -P`: `command -v` found the shadow function, so a root host without sudo died asking for a password;
+  - the sudo shadow's debug lines print `****` instead of the password (a leak that predates this PR);
+  - `pkg_install_release` returns for an installed tool before any sudo probe;
+  - the missing-yq hint says `cloudify init`: `cloudify install yq` itself needs yq (confirmed). ADR-049 is corrected to match;
+  - `remote-init-stop.bats` cleans its payload log off the test host (my first version of that check passed even with cleanup disabled; it is now keyed on the bats run);
+  - the new tests join `task gate`, `docs/FRAGILE.md` and `tests/SANCTUARY.md`. The README documents the empty-password path, and ROADMAP closes "shadow sudo requires a password even as root" and ties the bash usage spam to #22.
+- Gate 171/171 with 8 byte-identical goldens (`results/gate.6WxA7DzQ/report.tap`). PICK set 666/672 (`results/selected.rUJPkT9W/report.tap`): the 6 are #23 only. Left as is: the host log missing init's failure output (fixing it would change the payload again).
+
 ## 2026-12-15 - `/oc` PR reviewer, copied from ivps
 
 - Added `.github/workflows/oc-review.yml` from ivps: a `/oc <request>` comment on a PR, by the owner or a collaborator, runs an opencode reviewer (`zai-coding-plan/glm-5.4`, Rachid's choice; set once in the workflow's `REVIEW_MODEL`, shown in the Actions step name and as the last line of every review; read-only: no edit, shell or web) that posts a verdict starting with `NO BLOCKERS` or `BLOCKERS PRESENT`. The review rules are rewritten for cloudify's hazards (fragile surface, payload goldens, secrets kept out of argv and logs). It needs the `ZHIPU_API_KEY` repo secret, and it runs from `master`'s copy only.

@@ -834,9 +834,12 @@ System credentials are loaded from `~/.config/cloudify/credentials` at startup. 
 The shadow `sudo()` (`lib/shadows/sudo.sh`) handles the core challenge: sudo needs the password on stdin (via `-S`), but stdin may already be in use by a pipe (e.g., `echo 'data' | sudo tee file`). The function:
 
 1. Calls `cloudify_get_password` to read `CLOUDIFY_HOSTPWD`
+   - **Empty password = passwordless sudo** (root, or a `NOPASSWD` account; Fresh-host setup, ADR-049): runs `command sudo -n "$@"` with argv and stdin untouched, so piped input and sudo flags such as `-u` work; a root shell without sudo installed runs the command itself. When sudo still asks for a password, it dies naming the variable to set (`CLOUDIFY_REMOTE_PWD` on a target, `CLOUDIFY_LOCAL_PWD` locally). Steps 2-4 below are the supplied-password path. `pkg_install_release` and `cloudify_add_in_hosts` use the same helpers (`cloudify_sudo_check`, `cloudify_sudo_argv` in `lib/utils.sh`).
 2. Detects whether stdin is a pipe or a terminal
 3. If piped: captures stdin into a variable, then rearranges the call as `echo '<piped_data>' | <command>` passed as a string argument to `bash -c` — this frees stdin for the password herestring
-4. Executes `command sudo -kS -p "" bash -c "$sudocmd" <<< "$password"` — the herestring supplies the password via stdin while `-S` tells sudo to read it from stdin
+4. Executes `command sudo -kS -p "" bash -c "$sudocmd" <<< "$password"` — the herestring supplies the password via stdin while `-S` tells sudo to read it from stdin. Debug output shows `****` in place of the password.
+
+Known limit of the supplied-password path: flattening argv into one `bash -c` string breaks sudo flags such as `-u` (`bash: -: invalid option`, #22).
 
 #### Shadow `apt-get`
 

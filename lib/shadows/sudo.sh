@@ -103,7 +103,7 @@ function sudo() {
     sudocmd_length=$(echo -n "'$sudocmd'" | wc -m)
 
     if ((sudocmd_length < 10000)); then
-        PKG_DEBUG command sudo -kS bash -c "$sudocmd" \<\<\< "$password"
+        PKG_DEBUG command sudo -kS bash -c "$sudocmd" \<\<\< '****'
         #command sudo -kS -p ""  bash -c "$sudocmd" 2>/dev/null <<< "$password"
         command sudo -kS -p "" bash -c "$sudocmd" <<<"$password"
     else
@@ -112,7 +112,7 @@ function sudo() {
         tfile=$(mktemp /tmp/foo.XXXXXXXXX)
         echo creating "$tfile"
         echo "$pipeargs" >"$tfile"
-        PKG_DEBUG command sudo -kS "$lineargs" "$tfile" \<\<\< "$password"
+        PKG_DEBUG command sudo -kS "$lineargs" "$tfile" \<\<\< '****'
         command sudo -p " " -kS "$lineargs" "$tfile" <<<"$password"
     fi
 }

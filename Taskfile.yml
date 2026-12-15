@@ -62,12 +62,12 @@ tasks:
   gate:
     desc: Fragile-surface invariant suites on the test target (one ssh) - see docs/FRAGILE.md
     cmds:
-      - bash tests/remote-bats.sh gate tests/unit/golden-fixtures.bats tests/unit/vars.bats tests/unit/context.bats tests/unit/context-raw-form.bats tests/unit/context-wiring.bats tests/unit/remote-vars.bats tests/unit/remote-stdin.bats tests/unit/shadow.bats tests/unit/shadow-apt.bats tests/unit/git-shadow.bats
+      - bash tests/remote-bats.sh gate tests/unit/golden-fixtures.bats tests/unit/vars.bats tests/unit/context.bats tests/unit/context-raw-form.bats tests/unit/context-wiring.bats tests/unit/remote-vars.bats tests/unit/remote-stdin.bats tests/unit/shadow.bats tests/unit/shadow-apt.bats tests/unit/git-shadow.bats tests/unit/sudo-empty-password.bats tests/unit/remote-init-stop.bats
   gate:container:
     desc: Fragile-surface invariant suites in the container (clean room)
     cmds:
       - task: sync
-      - ivps exec {{.CONTAINER}} -- bash -c 'cd {{.REPO_DIR}} && bats tests/unit/golden-fixtures.bats tests/unit/vars.bats tests/unit/context.bats tests/unit/context-raw-form.bats tests/unit/context-wiring.bats tests/unit/remote-vars.bats tests/unit/remote-stdin.bats tests/unit/shadow.bats tests/unit/shadow-apt.bats tests/unit/git-shadow.bats'
+      - ivps exec {{.CONTAINER}} -- bash -c 'cd {{.REPO_DIR}} && bats tests/unit/golden-fixtures.bats tests/unit/vars.bats tests/unit/context.bats tests/unit/context-raw-form.bats tests/unit/context-wiring.bats tests/unit/remote-vars.bats tests/unit/remote-stdin.bats tests/unit/shadow.bats tests/unit/shadow-apt.bats tests/unit/git-shadow.bats tests/unit/sudo-empty-password.bats tests/unit/remote-init-stop.bats'
 
   test-integration:
     desc: Run integration tests from localhost

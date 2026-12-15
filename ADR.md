@@ -769,4 +769,4 @@ The bootstrap script tested a debug variable that is never set, so every debug b
 **Consequences:** The payload gains one line, so the eight payload goldens are re-captured once, with the diff shown, after Rachid's go.
 The pinning test "the release installer fails gracefully when jq is missing" becomes "the release installer installs jq when missing" (Rachid's go, 2026-12-14).
 The bootstrap is a live, always-latest script: an edit reaches every host at its next update window, so publishing it needs Rachid's go, and the debug fix and the link-only fix ship together.
-Error hints name `cloudify install yq`.
+Error hints name `cloudify init`, which installs yq before reading any declaration; `cloudify install yq` would itself need yq (found by the PR review, 2026-12-15).

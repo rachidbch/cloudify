@@ -137,3 +137,33 @@ EOF
     grep -qxF "argv: [-n] [install] [-Dm] [755] [/tmp/$cmd/$cmd] [/usr/local/bin/]" "$SUDO_LOG"
     ! grep -q 'stdin-password' "$SUDO_LOG"
 }
+
+@test "sudo shadow, empty password: root without a sudo binary runs the command itself" {
+    rubric "the check looks for the sudo binary, not the sudo shadow function"
+    [ "$EUID" -eq 0 ] || skip "needs root (the test host runs as root)"
+    local nosudo="$BATS_TEST_TMPDIR/nosudo" t
+    mkdir -p "$nosudo"
+    for t in env printf whoami hostname; do ln -s "$(type -P "$t")" "$nosudo/$t"; done
+    PATH="$nosudo" run sudo printf '%s|' "a b" c
+    [ "$status" -eq 0 ]
+    [ "$output" = "a b|c|" ]
+    [ ! -s "$SUDO_LOG" ]
+}
+
+@test "sudo shadow, password set, DEBUG: the password never reaches the output" {
+    rubric "debug lines show **** in place of the sudo password"
+    export CLOUDIFY_HOSTPWD=s3cret FAKE_SUDO_DRYRUN=1 CLOUDIFY_LOG_LEVEL=DEBUG
+    run sudo true
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"DEBUG"*"****"* ]]
+    [[ "$output" != *s3cret* ]]
+}
+
+@test "pkg_install_release: an installed tool returns before any sudo probe" {
+    rubric "a no-op install never demands a password (empty-password host whose sudo prompts)"
+    printf '#!/bin/sh\n' > "$FAKEBIN/cfyinst" && chmod +x "$FAKEBIN/cfyinst"
+    export FAKE_SUDO_NEEDS_PWD=1
+    run pkg_install_release cfyinst some/repo
+    [ "$status" -eq 0 ]
+    [ ! -s "$SUDO_LOG" ]
+}

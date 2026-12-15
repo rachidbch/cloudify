@@ -63,7 +63,7 @@ _fake_yq() { # _fake_yq <version text>
 }
 
 @test "declaration reader: the missing-yq hint names a real command" {
-    rubric "the hint says cloudify install yq; cloudify add does not exist (ADR-049)"
+    rubric "the hint says cloudify init: cloudify add does not exist, and cloudify install yq would itself need yq (ADR-049)"
     source lib/os.sh
     source lib/pkg-config.sh
     source lib/package-api.sh
@@ -71,5 +71,5 @@ _fake_yq() { # _fake_yq <version text>
     _fake_yq "yq 3.4.1"
     PATH="$BATS_TEST_TMPDIR/fakebin:$PATH" run _cloudify_vars_yq_check
     [ "$status" -ne 0 ]
-    [[ "$output" == *"Install it: cloudify install yq"* ]]
+    [[ "$output" == *"Install it: cloudify init"* ]]
 }

@@ -376,12 +376,14 @@ function cloudify_get_password() {
 # a NOPASSWD account; Fresh-host setup, ADR-049), die with the variable to set
 # when sudo still asks for one. A quiet `sudo -n true` probe, stdin untouched,
 # so "sudo wants a password" is never mistaken for a command's own failure.
+# `type -P` looks for the sudo binary only: `command -v` would find the sudo
+# shadow function and always succeed.
 # Callers that silence their privileged calls run it first, unsilenced.
 function cloudify_sudo_check() {
     local password user host
     cloudify_get_password password user host
     [[ -z "$password" ]] || return 0
-    if ! command -v sudo >/dev/null 2>&1; then
+    if ! type -P sudo >/dev/null 2>&1; then
         [[ $EUID -eq 0 ]] && return 0
         die "sudo is not installed on host $host, and user $user is not root."
     fi
@@ -404,7 +406,7 @@ function cloudify_sudo_argv() {
         return
     fi
     cloudify_sudo_check
-    if ! command -v sudo >/dev/null 2>&1; then
+    if ! type -P sudo >/dev/null 2>&1; then
         [[ "${1:-}" != -* ]] || die "sudo is not installed on host $host; cannot run sudo $*"
         command env "$@"
         return

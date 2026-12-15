@@ -205,12 +205,18 @@ pkg_apt_install() { apt-get install -y "$@"; }
 
 # Install latest release from Github
 function pkg_install_release() {
-    cloudify_sudo_check
-
     [[ $# -lt 2 ]] && die "pkg_install_release requires <cmd> <repo>"
 
     local cmd="$1"
     local repoId="$2"
+
+    # Idempotency first: an installed tool needs no sudo and no jq.
+    if command -v "$cmd" &>/dev/null; then
+        PKG_DEBUG_LN "$cmd already installed, skipping download"
+        return 0
+    fi
+
+    cloudify_sudo_check
 
     # Check required tools
     # jq reads the release listing; a fresh host may not have it yet (host
@@ -218,12 +224,6 @@ function pkg_install_release() {
     command -v jq &>/dev/null || pkg_apt_install jq
     command -v jq &>/dev/null || die "pkg_install_release requires 'jq' to be installed"
     command -v curl &>/dev/null || die "pkg_install_release requires 'curl' to be installed"
-
-    # Idempotency: skip if binary already installed
-    if command -v "$cmd" &>/dev/null; then
-        PKG_DEBUG_LN "$cmd already installed, skipping download"
-        return 0
-    fi
 
     PKG_DEBUG_LN "Retrieving $repoId last release"
     # amd64 tag

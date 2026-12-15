@@ -32,8 +32,9 @@ Chain: caller env -> ladder walk (`lib/vars.sh`) -> one dispatch context
   envsubst allow-list is recovered from the context and is the only local
   substitution, values travel single-quoted, payload on stdin only.
   Lives at `lib/remote.sh` (template, allow-list recovery, stdin send).
-  Pinned by `tests/unit/golden-fixtures.bats` (8 payload cases, `cmp`) and
-  `tests/unit/remote-stdin.bats`.
+  Pinned by `tests/unit/golden-fixtures.bats` (8 payload cases, `cmp`),
+  `tests/unit/remote-stdin.bats`, and `tests/unit/remote-init-stop.bats` (a
+  failed host setup stops the payload before the requested command).
 - Context file: 0600, under `CLOUDIFY_CONTEXT_DIR`, its path never in argv,
   removed on every exit path.
   Lives at `lib/context.sh`, `lib/utils.sh` `cleanup`.
@@ -62,12 +63,17 @@ the host AND streams live to the controller, unbuffered and unfiltered.
 
 ## 2. Shadows
 
-`lib/shadows/{sudo,apt-get,add-apt-repository,git}.sh` + loader `lib/shadow.sh`.
+`lib/shadows/{sudo,apt-get,add-apt-repository,git}.sh` + loader `lib/shadow.sh`,
+and the privileged-call helpers `cloudify_sudo_check` / `cloudify_sudo_argv` in
+`lib/utils.sh` (the sudo shadow's empty-password path, `pkg_install_release`,
+`cloudify_add_in_hosts`; Fresh-host setup, ADR-049).
 Recipes call bare commands; the shadows inject passwords, idempotency and auth.
 Every shadow reaches the real binary via `command` (never recursion), and the
-sudo password travels on stdin (`-kS`), never argv.
+sudo password travels on stdin (`-kS`), never argv, and never in a log line
+(debug output shows `****`). An empty password runs `sudo -n` with argv and
+stdin untouched.
 Pinned by `tests/unit/shadow.bats`, `tests/unit/shadow-apt.bats`,
-`tests/unit/git-shadow.bats`.
+`tests/unit/git-shadow.bats`, `tests/unit/sudo-empty-password.bats`.
 
 ## Rules
 

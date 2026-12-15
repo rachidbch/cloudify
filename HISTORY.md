@@ -1,5 +1,9 @@
 # Cloudify — Session History
 
+## 2026-12-15 - `/oc` PR reviewer, copied from ivps
+
+- Added `.github/workflows/oc-review.yml` from ivps: a `/oc <request>` comment on a PR, by the owner or a collaborator, runs an opencode reviewer (`zai-coding-plan/glm-5.4`, Rachid's choice; set once in the workflow's `REVIEW_MODEL`, shown in the Actions step name and as the last line of every review; read-only: no edit, shell or web) that posts a verdict starting with `NO BLOCKERS` or `BLOCKERS PRESENT`. The review rules are rewritten for cloudify's hazards (fragile surface, payload goldens, secrets kept out of argv and logs). It needs the `ZHIPU_API_KEY` repo secret, and it runs from `master`'s copy only.
+
 ## 2026-12-14 - Cloudify skills synced to the XDG package registry
 
 - Updated `skills/cloudify` (entry and usage/authoring/troubleshooting references), `skills/cloudify-dev`, and `skills/cloudify-pkg-dev` for the separated private recipe registry (`rachidbch/cloudify-pkgs`, `$XDG_DATA_HOME/cloudify/pkg`, `CLOUDIFY_PKGS_REGISTRY_DIR`, `CLOUDIFY_DIR` removed, `cloudify packages clone [--ssh]`, one-SSH registry staging, and `task lint` registry coverage; XDG package register, ADR-048).

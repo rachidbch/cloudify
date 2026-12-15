@@ -1,5 +1,8 @@
 # Cloudify — Session History
 
+## 2026-12-15 - `/oc` review gate adopted from ivps
+
+- AGENTS.md (CLAUDE.md is its symlink) now carries ivps's review system, not only its workflow file (Rachid's ruling: replicate the ivps review system). Code PRs pass `/oc` before merge: zero BLOCKERs, plus Rachid's merge go. The rule covers the five-field injection contract and the reviewer economy. The model is `REVIEW_MODEL` (`zai-coding-plan/glm-5.4`), and each `/oc` round counts as one pass of the Technical review budget.
 ## 2026-12-15 - PR #24: first `/oc` review and its fixes
 
 - First `/oc` review (GLM-5.4, run `49538959734`; attempt 1 died in the action's own release lookup before the model ran, attempt 2 answered): NO BLOCKERS, 2 SHOULD-FIX, 6 NITs.

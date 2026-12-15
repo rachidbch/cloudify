@@ -1,5 +1,9 @@
 # Cloudify — Session History
 
+## 2026-12-15 - `/oc` review gate adopted from ivps
+
+- AGENTS.md (CLAUDE.md is its symlink) now carries ivps's review system, not only its workflow file (Rachid's ruling: replicate the ivps review system). Code PRs pass `/oc` before merge: zero BLOCKERs, plus Rachid's merge go. The rule covers the five-field injection contract and the reviewer economy. The model is `REVIEW_MODEL` (`zai-coding-plan/glm-5.4`), and each `/oc` round counts as one pass of the Technical review budget.
+
 ## 2026-12-15 - `/oc` PR reviewer, copied from ivps
 
 - Added `.github/workflows/oc-review.yml` from ivps: a `/oc <request>` comment on a PR, by the owner or a collaborator, runs an opencode reviewer (`zai-coding-plan/glm-5.4`, Rachid's choice; set once in the workflow's `REVIEW_MODEL`, shown in the Actions step name and as the last line of every review; read-only: no edit, shell or web) that posts a verdict starting with `NO BLOCKERS` or `BLOCKERS PRESENT`. The review rules are rewritten for cloudify's hazards (fragile surface, payload goldens, secrets kept out of argv and logs). It needs the `ZHIPU_API_KEY` repo secret, and it runs from `master`'s copy only.

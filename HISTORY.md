@@ -1,5 +1,8 @@
 # Cloudify — Session History
 
+## 2026-12-15 - `/oc` PR reviewer, copied from ivps
+
+- Added `.github/workflows/oc-review.yml` from ivps: a `/oc <request>` comment on a PR, by the owner or a collaborator, runs an opencode reviewer (`zai-coding-plan/glm-5.4`, Rachid's choice; set once in the workflow's `REVIEW_MODEL`, shown in the Actions step name and as the last line of every review; read-only: no edit, shell or web) that posts a verdict starting with `NO BLOCKERS` or `BLOCKERS PRESENT`. The review rules are rewritten for cloudify's hazards (fragile surface, payload goldens, secrets kept out of argv and logs). It needs the `ZHIPU_API_KEY` repo secret, and it runs from `master`'s copy only.
 ## 2026-12-14 - Fresh-host install fixes (F1): gist, live proof, 1.0.1
 
 - Published the bootstrap gist fix with Rachid's go (revision `658a0ed`, rollback `793c9a7`). Debug lines now follow `DEBUG`; the CLI is always a symlink (`ln -sfn`), never copied; root links directly, an empty password uses `sudo -n`, a supplied one goes on stdin (Fresh-host setup, ADR-049).

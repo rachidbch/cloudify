@@ -14,8 +14,15 @@ function sudo() {
     local pipeargs=""
 
     cloudify_get_password password user host
+    # An empty password means passwordless sudo (Fresh-host setup, ADR-049):
+    # argv and stdin go to `sudo -n` untouched, so sudo flags (-u) and piped
+    # input work and nothing is flattened. The supplied-password path below
+    # is unchanged.
     # shellcheck disable=SC2154
-    [[ -z ${password} ]] && die "Password not set for user $user on host $host."
+    if [[ -z ${password} ]]; then
+        cloudify_sudo_argv "$@"
+        return
+    fi
 
     # Some commands arguments must be dealt with caution
     case "$1" in
@@ -96,7 +103,7 @@ function sudo() {
     sudocmd_length=$(echo -n "'$sudocmd'" | wc -m)
 
     if ((sudocmd_length < 10000)); then
-        PKG_DEBUG command sudo -kS bash -c "$sudocmd" \<\<\< "$password"
+        PKG_DEBUG command sudo -kS bash -c "$sudocmd" \<\<\< '****'
         #command sudo -kS -p ""  bash -c "$sudocmd" 2>/dev/null <<< "$password"
         command sudo -kS -p "" bash -c "$sudocmd" <<<"$password"
     else
@@ -105,7 +112,7 @@ function sudo() {
         tfile=$(mktemp /tmp/foo.XXXXXXXXX)
         echo creating "$tfile"
         echo "$pipeargs" >"$tfile"
-        PKG_DEBUG command sudo -kS "$lineargs" "$tfile" \<\<\< "$password"
+        PKG_DEBUG command sudo -kS "$lineargs" "$tfile" \<\<\< '****'
         command sudo -p " " -kS "$lineargs" "$tfile" <<<"$password"
     fi
 }

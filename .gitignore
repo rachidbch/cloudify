@@ -23,6 +23,9 @@ dummify.sh
 .env
 .credentials
 
+# Init cookie: per-machine state written into the host checkout (ADR-049)
+/.initialized
+
 # Host inventory (machine-specific)
 inventory/
 

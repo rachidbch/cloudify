@@ -20,7 +20,7 @@ must be strengthened before the entry is trusted.
 - One resolution per dispatch - `tests/unit/context-raw-form.bats` (reads from the context alone, with every store deleted or changed).
 - Ladder order (weakest to strongest, rightmost package wins) and first claim; a present-but-empty line is a claim - `tests/unit/vars.bats`, `tests/unit/context.bats`.
 - Declaration gate (`.remote-vars` shapes), names-only mappings - `tests/unit/vars.bats`, `tests/unit/context.bats`, `tests/unit/context-wiring.bats`.
-- Payload bytes, allow-list, stdin transport - `tests/unit/golden-fixtures.bats` (byte-exact), `tests/unit/remote-stdin.bats`.
+- Payload bytes, allow-list, stdin transport - `tests/unit/golden-fixtures.bats` (byte-exact), `tests/unit/remote-stdin.bats`, `tests/unit/remote-init-stop.bats` (a failed init stops the payload).
 - Context lifetime: 0600, path never in argv, removed on every exit - `tests/unit/context-wiring.bats`, `tests/unit/tmp-isolation.bats`, the E2E leak scenario.
 
 ## Secret classification (ADR-042)
@@ -29,7 +29,7 @@ must be strengthened before the entry is trusted.
 
 ## Shadows (docs/FRAGILE.md §2)
 
-- Password injection, idempotency, auth - `tests/unit/shadow.bats`, `tests/unit/shadow-apt.bats`, `tests/unit/git-shadow.bats`. No literal secret reaches argv or logs.
+- Password injection, idempotency, auth - `tests/unit/shadow.bats`, `tests/unit/shadow-apt.bats`, `tests/unit/git-shadow.bats`, `tests/unit/sudo-empty-password.bats` (empty password = `sudo -n`, argv and stdin intact; no password in debug output). No literal secret reaches argv or logs.
 
 ## State and schema
 

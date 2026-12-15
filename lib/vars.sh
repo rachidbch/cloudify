@@ -383,7 +383,7 @@ _cloudify_vars_yq_check() {
     case "$(yq --version 2>&1)" in
         *mikefarah*" v4."*) _CLOUDIFY_VARS_YQ_OK=1; return 0 ;;
     esac
-    die "Missing dependency: mikefarah yq v4 (https://github.com/mikefarah/yq), to read package declarations (.remote-vars.yaml). Install it: cloudify add yq"
+    die "Missing dependency: mikefarah yq v4 (https://github.com/mikefarah/yq), to read package declarations (.remote-vars.yaml). Install it: cloudify init (it installs yq before reading any declaration)"
 }
 
 # The yaml declaration schema, one program so every reader agrees. Input: the

@@ -747,3 +747,26 @@ The read side was verified on Cloudai before the tool repo stopped shipping reci
 The test runner archives the committed register alongside the tool in its existing SSH session.
 Cloudai uses its existing GitHub access for the private register.
 The release is `1.0.0` because existing hosts need a register checkout before upgrading.
+
+## ADR-049: Fresh-host setup - an empty sudo password means passwordless sudo on the target, and a failed setup stops the dispatch
+
+**Status:** Accepted (2026-12-14).
+
+**Context:** A live install on a fresh Ubuntu 24.04 container, reached as root with an empty remote sudo password, failed in four ways.
+The controller already treated an empty sudo password as passwordless sudo, but on the target the sudo wrapper, the GitHub release installer and the hosts-file helper refused it.
+The release installer requires jq, and host setup had not installed jq yet when it installed yq.
+After host setup failed, the remote payload kept going and ran the requested command anyway. That command then failed on the missing yq and suggested `cloudify add yq`, which does not exist.
+The bootstrap script tested a debug variable that is never set, so every debug branch ran. Its non-debug branch copied the CLI into the system bin directory, which would break every host because the CLI finds its modules next to its resolved script path. Only the always-true debug test kept hosts on a symbolic link.
+
+**Decision:**
+- An empty sudo password means passwordless sudo on the target, as it already does on the controller. Privileged calls then run `sudo -n` with their arguments unchanged and standard input untouched. When sudo still asks for a password, the call fails at once with Cloudify's own message naming the user, the host and the variable to set. A non-empty password keeps the existing path: it travels on standard input only, never in arguments.
+- The GitHub release installer installs jq itself when it is missing, through the apt wrapper. Every package installed from a release then works on a fresh host, and host setup needs no ordering trick.
+- A failed host setup (`cloudify init`) stops the remote payload with its own exit code, before the requested command runs.
+  The payload does not gate on the bootstrap script's exit code: that code is whatever the script's last line returns, and a bootstrap that leaves no CLI already makes host setup fail.
+- The bootstrap always links the CLI into the system bin directory and never copies it. Its debug output follows the forwarded `DEBUG` flag.
+- The sudo wrapper's password path still flattens its arguments into one shell string, which breaks `sudo -u <user> ...`. That is a separate defect, tracked on its own.
+
+**Consequences:** The payload gains one line, so the eight payload goldens are re-captured once, with the diff shown, after Rachid's go.
+The pinning test "the release installer fails gracefully when jq is missing" becomes "the release installer installs jq when missing" (Rachid's go, 2026-12-14).
+The bootstrap is a live, always-latest script: an edit reaches every host at its next update window, so publishing it needs Rachid's go, and the debug fix and the link-only fix ship together.
+Error hints name `cloudify init`, which installs yq before reading any declaration; `cloudify install yq` would itself need yq (found by the PR review, 2026-12-15).

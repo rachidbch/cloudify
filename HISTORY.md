@@ -3,10 +3,49 @@
 ## 2026-12-15 - `/oc` review gate adopted from ivps
 
 - AGENTS.md (CLAUDE.md is its symlink) now carries ivps's review system, not only its workflow file (Rachid's ruling: replicate the ivps review system). Code PRs pass `/oc` before merge: zero BLOCKERs, plus Rachid's merge go. The rule covers the five-field injection contract and the reviewer economy. The model is `REVIEW_MODEL` (`zai-coding-plan/glm-5.4`), and each `/oc` round counts as one pass of the Technical review budget.
+## 2026-12-15 - PR #24: first `/oc` review and its fixes
+
+- First `/oc` review (GLM-5.4, run `49538959734`; attempt 1 died in the action's own release lookup before the model ran, attempt 2 answered): NO BLOCKERS, 2 SHOULD-FIX, 6 NITs.
+- Fixed in `047855b`, each new check red on the old code and green on the new:
+  - the sudo helpers look for the sudo binary with `type -P`: `command -v` found the shadow function, so a root host without sudo died asking for a password;
+  - the sudo shadow's debug lines print `****` instead of the password (a leak that predates this PR);
+  - `pkg_install_release` returns for an installed tool before any sudo probe;
+  - the missing-yq hint says `cloudify init`: `cloudify install yq` itself needs yq (confirmed). ADR-049 is corrected to match;
+  - `remote-init-stop.bats` cleans its payload log off the test host (my first version of that check passed even with cleanup disabled; it is now keyed on the bats run);
+  - the new tests join `task gate`, `docs/FRAGILE.md` and `tests/SANCTUARY.md`. The README documents the empty-password path, and ROADMAP closes "shadow sudo requires a password even as root" and ties the bash usage spam to #22.
+- Gate 171/171 with 8 byte-identical goldens (`results/gate.6WxA7DzQ/report.tap`). PICK set 666/672 (`results/selected.rUJPkT9W/report.tap`): the 6 are #23 only. Left as is: the host log missing init's failure output (fixing it would change the payload again).
 
 ## 2026-12-15 - `/oc` PR reviewer, copied from ivps
 
 - Added `.github/workflows/oc-review.yml` from ivps: a `/oc <request>` comment on a PR, by the owner or a collaborator, runs an opencode reviewer (`zai-coding-plan/glm-5.4`, Rachid's choice; set once in the workflow's `REVIEW_MODEL`, shown in the Actions step name and as the last line of every review; read-only: no edit, shell or web) that posts a verdict starting with `NO BLOCKERS` or `BLOCKERS PRESENT`. The review rules are rewritten for cloudify's hazards (fragile surface, payload goldens, secrets kept out of argv and logs). It needs the `ZHIPU_API_KEY` repo secret, and it runs from `master`'s copy only.
+## 2026-12-14 - Fresh-host install fixes (F1): gist, live proof, 1.0.1
+
+- Published the bootstrap gist fix with Rachid's go (revision `658a0ed`, rollback `793c9a7`). Debug lines now follow `DEBUG`; the CLI is always a symlink (`ln -sfn`), never copied; root links directly, an empty password uses `sudo -n`, a supplied one goes on stdin (Fresh-host setup, ADR-049).
+- Live E2E on a throwaway `f1-fresh` (Ubuntu 24.04, root, empty password, no jq/yq/git, register `9f02767`) fixed every reported bug and found a fifth. `cloudify init` writes `.initialized` into the host checkout, so a fresh host's first dispatch emitted a clean then a dirty `checkout v1:` line and was failed as divergent. Fix `54a6e4c`: the cookie is git-ignored. The runner now streams `.gitignore` so `tests/unit/init-cookie.bats` can read it.
+- Re-run with the cookie removed: exit 0, three identical clean checkout lines, docker 29.10.2 active, `/usr/local/bin/cloudify` a symlink, deployment `installed`. The test records (`docker-2`, `docker-3`) and the container are deleted; the tailnet device may linger until key expiry.
+- Final PICK set 586/592 (`results/selected.KbrCpYr6/report.tap`); the 6 failures are `remote-bats.bats` (#23, pre-existing). Lint clean. VERSION 1.0.1.
+
+## 2026-12-14 - Fresh-host install fixes (F1), steps 1-3
+
+- An empty sudo password now means passwordless sudo on the target: the sudo wrapper, the release installer and the hosts-file helper run `sudo -n` with argv and stdin intact, and say which variable to set when sudo still asks for a password (`c8fac06`, Fresh-host setup, ADR-049). A supplied password keeps its stdin-only path.
+- The release installer installs jq when missing; its pinning test changed with Rachid's go (`1696ba9`).
+- A failed `cloudify init` stops the remote payload with its exit code; the yq hint says `cloudify install yq`; the dead `cloudify add` usage lines are gone (`11f6d15`). All 8 payload goldens changed by exactly that one line, re-captured with Rachid's go; gate 156/156 (`results/gate.UbjOQuyW/report.tap`).
+- The selector's PICK set (run on step 1) passed 578/584 (`results/selected.8x5VMBNR/report.tap`). The 6 failures are `tests/unit/remote-bats.bats`, which fails identically on untouched `master`: the staged register has no `.git` (#23).
+
+## 2026-12-14 - PLAN.md is a pointer again
+
+- `PLAN.md` had been a regular file since `87b2ef6` (2026-12-08, S3 step 4), so every plan update since then went into the copy and `plans/state-convergence.md` stopped at S3 step 3. The copy was a strict superset (S3 steps 4-9 done, the register cutover gate, F1). Its contents moved back into `plans/state-convergence.md` and `PLAN.md` is a symlink to it again.
+- `task lint` now fails first when `PLAN.md` is not a symlink to an existing `plans/*.md` (checked both ways: passes on the link, fails on a regular file).
+- Removed the root `cloudify.sh`, an unused symlink to the router (Rachid's ruling).
+
+## 2026-12-14 - Fresh-host install failure verified and planned
+
+- Checked a four-bug report from a live `install docker` on fresh `obsidian` (root, empty remote sudo password) against the code, the controller log `/tmp/cloudify/logs/20261214-104520.log`, the live bootstrap gist and the register. All four bugs are confirmed (Fresh-host setup, ADR-049).
+  - The `sudo -u` flags the report wanted to preserve already break on the password path (`bash: -: invalid option`, reproduced). That defect is filed as #22.
+  - A successful `cloudify init` exits 0 on the `cloudify` test host, so stopping the payload on an init failure is safe.
+  - All 8 payload goldens carry the init line, so they will need a re-capture.
+- Rachid approved the corrections: the release installer installs jq itself (its pinning test changes), the payload does not gate on the bootstrap exit, and an empty-password sudo failure keeps Cloudify's own message. Recorded in ADR-049, the PRD's "Fresh-host setup" section, and PLAN.md's Fresh-host install fixes (F1). No code changed yet.
+- Noted, not acted on: `PLAN.md` is a regular file that has drifted from `plans/state-convergence.md`, and the root `cloudify.sh` is a symlink to the router (committed with the 2026-08 baseline, used by nothing).
 
 ## 2026-12-14 - Cloudify skills synced to the XDG package registry
 

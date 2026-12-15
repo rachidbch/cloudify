@@ -246,15 +246,29 @@ teardown() {
 
 #-- module guard test --
 
-@test "pkg_install_release fails gracefully when jq missing" {
-    # Temporarily hide jq from PATH
+@test "pkg_install_release installs jq when missing" {
+    rubric "a fresh host without jq gets it before the release listing is read (ADR-049)"
+    local apt_log="$CLOUDIFY_TMP/apt" fakebin="$BATS_TEST_TMPDIR/fakebin"
+    mkdir -p "$fakebin"
+    # The apt install provides jq; curl stops the run right after the check.
+    pkg_apt_install() { echo "$*" >> "$apt_log"; printf '#!/bin/sh\n' > "$fakebin/jq"; chmod +x "$fakebin/jq"; }
+    printf '#!/bin/sh\nexit 1\n' > "$fakebin/curl" && chmod +x "$fakebin/curl"
     local orig_path="$PATH"
-    export PATH="/nonexistent"
+    export PATH="$fakebin:/nonexistent"
     run pkg_install_release testcmd "some/repo"
-    # Restore PATH before assertions
     export PATH="$orig_path"
+    [ "$(cat "$apt_log")" = "jq" ]
+    [[ "$output" != *"requires 'jq'"* ]]
+
+    subrubric "an install that leaves no jq still fails gracefully, naming jq"
+    rm -f "$fakebin/jq" "$apt_log"
+    pkg_apt_install() { echo "$*" >> "$apt_log"; }
+    export PATH="$fakebin:/nonexistent"
+    run pkg_install_release testcmd "some/repo"
+    export PATH="$orig_path"
+    [ "$(cat "$apt_log")" = "jq" ]
     [ "$status" -ne 0 ]
-    [[ "$output" == *"jq"* ]]
+    [[ "$output" == *"requires 'jq'"* ]]
 }
 
 @test "pkg_apt_install propagates failure from shadow" {

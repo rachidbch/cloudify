@@ -271,13 +271,13 @@ context schema and its fixtures pass `bash schemas/v1/validate.sh`.
 
 - [ ] **Plausible fixes to study:** add `-o DPkg::Lock::Timeout=<n>` to the shadow's install/update calls (framework-wide, CRITICAL GATE); or a preflight that waits for the lock before any package action; or a package-api helper recipes must call. Trade-off: an unbounded wait can hide a genuinely stuck apt; prefer a bounded wait with a clear message.
 
-## shadow sudo requires a password even as root (non-urgent)
+## shadow sudo requires a password even as root (done 2026-12-15)
 
 **What happened:** `cloudify --on localhost uninstall xfce` from a shell without `CLOUDIFY_LOCAL_PWD` died silently; the shadow `sudo` calls `die "Password not set for user ... on host ..."`, and the message was lost in the remote tee, so the failure looked like a mid-recipe abort and cost diagnosis time.
 
 **Why:** the shadow always injects a password via a herestring; it never tries `sudo -n` first. Running as root (or with a valid sudo timestamp) needs no password, so the requirement is artificial in that case. The failure is also silent.
 
-- [ ] **Plausible fixes to study:** try `command sudo -n "$@"` first and fall back to the password path; ensure the shadow's `die` message always reaches the log (flush/log before exit); otherwise document that `--on localhost` needs `CLOUDIFY_LOCAL_PWD`.
+- [x] Fixed by Fresh-host setup (ADR-049, PR #24): an empty sudo password runs `command sudo -n "$@"`, and when sudo still asks for one the shadow dies naming the variable to set. A supplied password keeps its stdin path.
 
 ## bash usage spam during installs (non-urgent)
 
@@ -286,6 +286,7 @@ context schema and its fixtures pass `bash schemas/v1/validate.sh`.
 **Why:** some command invokes `bash -` (or with a bad flag), and a `comm` runs on unsorted input.
 
 - [ ] **Plausible fixes to study:** find the caller (likely a shadow or the verify hook) and fix the invocation; sort before `comm`.
+  Likely caller, found 2026-12-15: the sudo shadow's password path flattens `sudo -u <user> ...` into `bash -c "-u ..."`, which prints exactly this (#22); xfce's `sudo -u` calls hide it with `|| true`.
 
 ## Node MagicDNS name command gap (non-urgent)
 

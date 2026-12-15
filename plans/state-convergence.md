@@ -15,6 +15,22 @@ Files hold defaults; the environment supplies values; inventory records applied 
 
 ## Approval gates
 
+### XDG package register cutover
+
+- [x] Prepare the read-side change and review it against the private package register.
+- [x] Use Cloudai's existing GitHub access for its two checkouts and release the tool as `1.0.0`.
+- [x] Verify Cloudai's register under the account that runs Cloudify before merging the tool. The register is at `34d16a4`, and the read-side branch listed packages from it.
+- [x] After the read side is deployed and verified, remove the duplicate tool-repo recipes. Cloudai ran `1.0.0` from `master` at `23ed8a7` with all 97 register entries listed first.
+
+The read-side change keeps the variable ladder, declaration shapes, dispatch context ownership, payload bytes, and payload transport as specified in `docs/FRAGILE.md`.
+Only the directory from which recipe metadata is read changes in the fragile modules.
+`task gate` must pass with the existing goldens.
+The test runner stages the register alongside the tool in its existing one-session transport and uses the deployed plugin interface to prove the fixture can be found.
+Use the register revision paired with this branch.
+The initial register seed predates the tool's YAML declarations and per-package working-secret files.
+
+### State convergence
+
 - [x] Plan approval (G1): Rachid approved this plan, including the test-transport prerequisite and explicit existing-record conversion.
 - [x] Schema approval (G2): Rachid approved changing `schemas/v1/` in place, retaining `schema_version: 1`, and updating its validator and fixtures rather than introducing v2 (Schema v1 evolution, ADR-040).
   Recommendation: in-place v1 because no external consumers are reported; confirm that assumption before changing schemas.
@@ -172,17 +188,17 @@ It replaces the 2026-11-25 convergence record for this slice, which contradicted
    Proofs: base64 golden byte-identical; multiline round trip unchanged; an `@other:` value refuses; no digest field anywhere in the context.
 3. [x] **Needs computation and the flag.** DONE `5c469c8` (2026-12-08). One controller function computes a run's needs from commands, packages with dependencies, the runbook map and the deployment's `****` names: name, reason, optional, first or replay supply, vault path. `cloudify --needed-secrets <args> [--json]` prints it and contacts nothing. Working secrets declared in `secret-needs.yaml` beside the script.
    Proofs: a mapped package secret becomes the input name; a verify whose packages do not need a secret lists none; an optional first-supply secret is listed optional, the same secret once recorded is required; the flag makes no secretspec call and writes nothing.
-4. [ ] **Reading and refusing.** Environment first, then one `secretspec get` per missing name through a per-run 0600 spec with `ref`s; Cloudify's token file exported as `SV_TOKENS_FILE`; terminal detection as ivps; bounded wait with a terminal, refusal block without one; the check runs once per run (runbook: after preflight, before the first manifest write; bare command: before the name is allocated) and exports what it found; the old resupply check is deleted.
+4. [x] **Reading and refusing.** DONE `59a39d9` (2026-12-08). Environment first, then one `secretspec get` per missing name through a per-run 0600 spec with `ref`s; Cloudify's token file exported as `SV_TOKENS_FILE`; terminal detection as ivps; bounded wait with a terminal, refusal block without one; the check runs once per run (runbook: after preflight, before the first manifest write; bare command: before the name is allocated) and exports what it found; the old resupply check is deleted.
    Proofs: environment-present run makes no secretspec call; one get per missing key; missing needed secret refuses before any side effect, naming the input and why, with grant lines and the exact re-run command; verify and uninstall with recorded but unneeded secrets complete; wait and refusal both pinned with a stubbed secretspec (ivps's stub is the model).
-5. [ ] **Capture.** First-supply inputs: environment or hidden prompt typed twice; with a terminal `sudo sv add` per input before the first side effect, without one a printed store block at the end; overwrite on a new value; `cloudify deployment secret set` for host-generated secrets, recording the `****` name; `deployment delete` deletes the entries (printed without a terminal).
+5. [x] **Capture.** DONE `0ea2096` (2026-12-08). First-supply inputs: environment or hidden prompt typed twice; with a terminal `sudo sv add` per input before the first side effect, without one a printed store block at the end; overwrite on a new value; `cloudify deployment secret set` for host-generated secrets, recording the `****` name; `deployment delete` deletes the entries (printed without a terminal).
    Proofs: replay after capture reads from the vault; replay with a missing entry refuses naming it; no value in argv, logs, records or events (stubbed `sv` records its argv).
-6. [ ] **Snapshots.** Snapshots carry `****` for classified names; replay from a snapshot takes secrets from the environment or the vault.
+6. [x] **Snapshots.** DONE `7295503` (2026-12-08). Snapshots carry `****` for classified names; replay from a snapshot takes secrets from the environment or the vault.
    Proofs: no secret literal in a new snapshot; replay `--at` with the secret in the vault runs.
-7. [ ] **Working secrets.** Remote sudo password needed by remote dispatch, `shell` and remote `exec`; git tokens declared by the packages that clone; rclone and restic keys declared by their packages; values read through the vault; payload keeps every export line (empty when not needed for this run). Retire the credentials file and the `credentials` command, and the integration runner's direct reader of the file; the owner moves the values into the vault by hand once.
+7. [x] **Working secrets.** DONE `a7f763c` (2026-12-08; first part `f92a445`). Remote sudo password needed by remote dispatch, `shell` and remote `exec`; git tokens declared by the packages that clone; rclone and restic keys declared by their packages; values read through the vault; payload keeps every export line (empty when not needed for this run). Retire the credentials file and the `credentials` command, and the integration runner's direct reader of the file; the owner moves the values into the vault by hand once.
    Proofs: payload goldens byte-identical; a package that clones refuses without the token, one that does not never asks for it.
-8. [ ] **Running ivps.** `IVPS_NO_INPUT=1` on every ivps call; no call hides ivps's error output; an ivps refusal block is relayed with Cloudify's re-run line.
+8. [x] **Running ivps.** DONE `0ba0b32` (2026-12-08). `IVPS_NO_INPUT=1` on every ivps call; no call hides ivps's error output; an ivps refusal block is relayed with Cloudify's re-run line.
    Proofs: stubbed ivps refusal reaches the user with the replaced re-run line.
-9. [ ] **Close the slice.** Full ladder (`task acceptance`), fragile gate, payload goldens byte-identical, VERSION minor bump, README / runbooks README / package READMEs / HISTORY updated, then the owner's live run on one real deployment.
+9. [x] **Close the slice.** DONE (2026-12-08..11). Ladder green at `c7fb4ef` (unit 754/754, gate 155/155, canary 7/7, GREEN moved, 8 payload goldens byte-identical, VERSION 0.5.0). Live proofs: securevault read through secretspec (2026-12-08); `secret-probe` on the test host (deployment `probe-live2`) - refusal with the Cloudify re-run line, vault replay of ENV/PROMPT/GENERATED all matching, working secrets install-only, plain PASS (2026-12-11, `252543c`+). Full ladder (`task acceptance`), fragile gate, payload goldens byte-identical, VERSION minor bump, README / runbooks README / package READMEs / HISTORY updated, then the owner's live run on one real deployment.
 
 ### Defaults ladder (S4)
 
@@ -257,6 +273,25 @@ Under all three: a `_direct` verify compares against its records (never defaults
 - [ ] Run the fresh-controller acceptance scenario with no local manifests/events/runs/default deployment files or secret-manager dependency; rebuild and continue verify/reconfigure/replay from copied inventory and current environment.
 - [ ] Close the tool gates; leave Host origin and continuity (ADR-028) helpers untouched.
 
+### Fresh-host install fixes (F1) - CURRENT
+
+A live `CLOUDIFY_REMOTE_USER=root CLOUDIFY_REMOTE_PWD="" cloudify --no-input --no-defaults --on obsidian install docker` on a fresh Ubuntu 24.04 container failed (controller log `/tmp/cloudify/logs/20261214-104520.log`, tool `1509e3e`, register `9f02767`).
+Design: Fresh-host setup (ADR-049) in `PRD.md`. Branch `fix/fresh-host-install`. Order is fixed: the jq fix installs through the sudo wrapper, so it needs the empty-password fix first.
+
+- [x] Empty sudo password means passwordless sudo on the target. DONE `c8fac06`: 9/9 new checks (`tests/unit/sudo-empty-password.bats`), gate 156/156 with goldens byte-identical (`results/gate.MOgYzNNl`). When the password is empty, the sudo wrapper, the release installer (`pkg_install_release`) and the hosts-file helper (`cloudify_add_in_hosts`) run `command sudo -n` with their arguments and standard input unchanged, and print the "Password not set for user X on host Y" explanation when sudo still asks for one. A non-empty password keeps its current path, byte for byte.
+  Red tests first: piped stdin, `sudo -u`, no recursion from the apt-get wrapper, non-empty password still `-kS` on stdin, the failure message, and the release installer and hosts helper with an empty password.
+  Fragile, shadows: every shadow reaches the real binary via `command`; a password travels on stdin only. Both hold. No contract or pinning-test change; `task gate` with all 8 goldens byte-identical.
+  Out of scope: `sudo -u` on the password path ([#22](https://github.com/rachidbch/cloudify/issues/22)).
+- [x] DONE `1696ba9` (red on the old code, green on the new). The release installer installs jq when missing (`pkg_apt_install jq` replaces the die). Pinning test `package-api.bats` "pkg_install_release fails gracefully when jq missing" becomes "installs jq when missing" (approved 2026-12-14). `yq-dependency.bats` stays unchanged. No register change.
+- [x] DONE `11f6d15`: all 8 goldens changed by exactly that line, re-captured with Rachid's go (2026-12-14), gate 156/156 (`results/gate.UbjOQuyW`). A failed host setup stops the payload: `cloudify init </dev/null || exit $?` in the payload template. The bootstrap lines are not gated (ADR-049).
+  Fragile, payload bytes: each of the 8 goldens must differ by exactly that one line. Show the diff, then re-capture only after Rachid's go. Prove `$?` survives envsubst.
+  Unit test: a failing init stops before the trailing `cloudify` command runs.
+  Same step: the yq hint in `lib/vars.sh` says `cloudify init` (`cloudify install yq` would itself need yq; corrected after the `/oc` review), and the two stale `cloudify add | a` lines leave the router usage.
+- [x] DONE: published with Rachid's go as gist revision `658a0ed` (rollback: `793c9a7`). Bootstrap gist, published only after Rachid's go: debug lines test `[[ "${DEBUG:-false}" == true ]]`; the `install -m 755` copy branches and the redundant `rm` lines go (`ln -sfn` replaces a file); the link is created directly as root, with `sudo -n` when the password is empty, and with `sudo -Sk -p ''` on stdin otherwise. The debug fix and the link-only fix ship together.
+- [x] DONE. Lint clean (ShellCheck tool + register, plan pointer, `cloudify lint`). Final PICK set on `54a6e4c`: 586/592 (`results/selected.KbrCpYr6/report.tap`), the 6 failures being #23 only. Gate 156/156. Live E2E on throwaway `f1-fresh` (root, empty password, no jq/yq/git): every reported bug fixed, and it found a fifth: the untracked init cookie made a fresh host's first dispatch divergent. Fixed in `54a6e4c` (git-ignored); the re-run with the cookie removed exited 0, docker active, CLI a symlink, deployment `installed`. Records and container deleted. Gates: `task lint`, the test selector's PICK set (on step 1: 578/584, the 6 failures are `remote-bats.bats`, failing identically on untouched `master`, [#23](https://github.com/rachidbch/cloudify/issues/23)), `task gate` with the golden diff proof.
+  Live E2E on a throwaway Ubuntu 24.04 container reached as root with an empty password, no jq, yq or git, and the register staged: `install docker` exits 0, `docker --version` works, deployment status is clean. Then delete the container.
+- [ ] VERSION 1.0.1 and HISTORY done (`0f4c4ba`); PR open. Merge after Rachid's go, so `obsidian` pulls the fixed `master`.
+
 ### Failure vocabulary and release (S9)
 
 - [ ] Retire runtime `degraded` from worker, runbook completion, derivation, schemas, rendering, fixtures, and pins; retain historical ADR/event evidence unchanged.
@@ -286,6 +321,8 @@ Existing unsafe historical snapshots remain private and unchanged.
 - The planning SPEC review passed with no must-fix findings before runtime tests began.
 - Rachid approved Plan (G1), Schema (G2), and Fragile contracts (G3), then explicitly required a feature branch before implementation; `feat/state-convergence` was created with no implementation edits on master.
 - Live-state approval (G4): pending; no production mutation authorized.
+- Fresh-host install fixes (F1), 2026-12-14: Rachid approved the plan corrections. The release installer installs jq itself, and its pinning test changes accordingly. The payload does not gate on the bootstrap exit. An empty-password sudo failure keeps Cloudify's own message. `sudo -u` on the password path is split out to #22.
+  Still pending, each asked at its turn: the 8-golden re-capture, publishing the bootstrap gist, and the merge.
 - Baseline and prerequisites (S0): COMPLETE; focused checks 7/7, producer/consumer audit complete, Technical verification PASS, unit 804/0, before/after gate 144/0 each, canary 7/0, full lint exit 0.
   S0 closed before implementation; Rachid then authorized Marker sweep and suffix fallback (S1) under the revised classification decision (ADR-042).
 - Marker sweep and suffix fallback (S1): COMPLETE at code commit `24a008a`; focused checks, Technical verification, lint, unit 821/821, gate 152/152, and canary 7/7 passed.

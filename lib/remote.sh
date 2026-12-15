@@ -86,7 +86,9 @@ function cloudify_remote_payload_template() {
     export CLOUDIFY_LOG_FILE
     : > "$CLOUDIFY_LOG_FILE"
     ln -sf "$CLOUDIFY_LOG_FILE" /tmp/cloudify/logs/latest.log
-    cloudify init </dev/null
+    # A failed host setup stops here with its exit code: the requested command
+    # never runs on a half-set-up host (Fresh-host setup, ADR-049).
+    cloudify init </dev/null || exit $?
     # Tee output to log + SSH channel. Do NOT detach stdin globally: the payload
     # arrives on stdin; package-code commands carry their own `</dev/null`.
     exec > >(tee -a "$CLOUDIFY_LOG_FILE") 2>&1

@@ -61,3 +61,15 @@ _fake_yq() { # _fake_yq <version text>
     [ "$(printf '%s\n' "$block" | grep -n 'cloudify_ensure_yq' | cut -d: -f1)" -lt \
       "$(printf '%s\n' "$block" | grep -n 'CLOUDIFY_INIT_COOKIE' | head -1 | cut -d: -f1)" ]
 }
+
+@test "declaration reader: the missing-yq hint names a real command" {
+    rubric "the hint says cloudify init: cloudify add does not exist, and cloudify install yq would itself need yq (ADR-049)"
+    source lib/os.sh
+    source lib/pkg-config.sh
+    source lib/package-api.sh
+    source lib/vars.sh
+    _fake_yq "yq 3.4.1"
+    PATH="$BATS_TEST_TMPDIR/fakebin:$PATH" run _cloudify_vars_yq_check
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"Install it: cloudify init"* ]]
+}

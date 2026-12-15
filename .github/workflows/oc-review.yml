@@ -15,6 +15,11 @@ concurrency:
   group: oc-review-${{ github.event.issue.number || github.event.pull_request.number }}
   cancel-in-progress: false
 
+# THE REVIEW MODEL - change it here only. It names the "Run opencode" step in
+# the Actions log and ends every review comment ("Reviewed by ...").
+env:
+  REVIEW_MODEL: zai-coding-plan/glm-5.4 # Rachid's choice 2026-12-15
+
 permissions:
   contents: read
   pull-requests: write # commenting on a PR requires this even via the issues API
@@ -78,15 +83,16 @@ jobs:
           Cite file:line for every claim. No praise, no summary of what the code does.
           EOF
           echo '{"$schema":"https://opencode.ai/config.json","instructions":[".oc-review-rules.md"],"permission":{"edit":"deny","bash":"deny","webfetch":"deny","websearch":"deny"}}' > opencode.json
+          printf '\nEnd every answer with this exact last line: Reviewed by %s\n' "$REVIEW_MODEL" >> .oc-review-rules.md
           printf '%s\n' opencode.json .oc-review-rules.md >> .git/info/exclude
 
-      - name: Run opencode
+      - name: Run opencode (${{ env.REVIEW_MODEL }})
         uses: anomalyco/opencode/github@2c14fc5586fe0b88e5c04732d2e846769cc35671 # tag "latest" = github-v1.2.19 (2026-04-07); upstream dropped the action in #59032, no further updates
         env:
           # Z.ai Coding Plan key (zai-coding-plan/* models; opencode reads ZHIPU_API_KEY).
           ZHIPU_API_KEY: ${{ secrets.ZHIPU_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          model: zai-coding-plan/glm-5.3-flash # default reviewer (owner ruling 2026-11-26: fast + scoped); GLM-5.4 for large/architectural first reviews
+          model: ${{ env.REVIEW_MODEL }}
           use_github_token: true
           share: false # never publish the session transcript
